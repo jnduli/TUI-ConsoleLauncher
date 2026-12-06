@@ -7,7 +7,6 @@ import android.net.Uri
 import kotlinx.parcelize.Parcelize
 import kotlinx.serialization.Serializable
 import nl.adaptivity.xmlutil.serialization.XmlSerialName
-import ohi.andre.consolelauncher.WebActivity
 import ohi.andre.consolelauncher.cli.ActivityStarter
 import ohi.andre.consolelauncher.commands.CommandResult
 
@@ -16,24 +15,16 @@ import ohi.andre.consolelauncher.commands.CommandResult
 @XmlSerialName("web", "", "")
 data class WebLauncher(val name: String, val url: String, override var launchTimes: Int = 0) : Launchable, android.os.Parcelable {
 
+    // No activity of ours renders web launchers any more (they open in a Custom Tab); this name is
+    // kept unchanged because AppsManager matches launchables by componentName.
     @kotlinx.serialization.Transient
     override var componentName: ComponentName? = ComponentName("ohi.andre.consolelauncher", "ohi.andre.consolelauncher.WebActivity")
 
-    override fun toIntent(context: Context): Intent {
-        val intent = Intent(context, WebActivity::class.java)
-            .setFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-            .apply {
-                putExtra(WebActivity.URL_EXTRA, url)
-        }
-        return intent
-    }
+    override fun toIntent(context: Context): Intent = WebTabs.intentFor(context, url)
 
     fun launchWithQuery(context: Context, query: String): CommandResult {
         val resolvedUrl = url.replace("%s", Uri.encode(query))
-        val intent = Intent(context, WebActivity::class.java)
-            .setFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-            .putExtra(WebActivity.URL_EXTRA, resolvedUrl)
-        return ActivityStarter.start(context, intent, name)
+        return ActivityStarter.start(context, WebTabs.intentFor(context, resolvedUrl), name)
     }
 
     override fun names() : Set<String>{

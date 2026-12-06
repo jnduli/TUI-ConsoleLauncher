@@ -34,6 +34,7 @@ import ohi.andre.consolelauncher.managers.TuiLocationManager
 import ohi.andre.consolelauncher.managers.notifications.KeeperService
 import ohi.andre.consolelauncher.managers.notifications.NotificationManager
 import ohi.andre.consolelauncher.managers.notifications.NotificationMonitorService
+import ohi.andre.consolelauncher.managers.launchable.WebTabs
 import ohi.andre.consolelauncher.managers.notifications.NotificationService
 import ohi.andre.consolelauncher.managers.xml.XMLPrefsManager
 import ohi.andre.consolelauncher.managers.xml.options.Behavior
@@ -370,6 +371,13 @@ class LauncherActivity : AppCompatActivity(), Reloadable {
         super.onStart()
 
         ui?.onStart(openKeyboardOnStart)
+        // Warm up the browser while the terminal is visible, so web launchers open quickly.
+        WebTabs.bind(this)
+    }
+
+    override fun onStop() {
+        super.onStop()
+        WebTabs.unbind(this)
     }
 
     override fun onRestart() {

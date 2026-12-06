@@ -84,17 +84,18 @@
         android:name="android.hardware.audio.output"
         android:required="false" />
 
+    <!-- Lets WebTabs find browsers that support Custom Tabs once targetSdk is 30+ (package visibility). -->
+    <queries>
+        <intent>
+            <action android:name="android.support.customtabs.action.CustomTabsService" />
+        </intent>
+    </queries>
+
     <application
         android:allowBackup="true"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:theme="@style/Custom.Solid">
-        <activity
-            android:name=".WebActivity"
-            android:exported="false"
-            android:launchMode="singleTop"
-            android:theme="@style/Theme.AppCompat.Light" />
-
         <provider
             android:name=".tuils.GenericFileProvider"
             android:authorities="${applicationId}.FILE_PROVIDER"
