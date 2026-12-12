@@ -19,8 +19,8 @@ android {
         minSdkVersion 21
         flavorDimensions "default"
 
-        versionName "v6.19-jnduli"
-        versionCode 208
+        versionName "v6.20-jnduli"
+        versionCode 209
     }
     buildTypes {
         release {

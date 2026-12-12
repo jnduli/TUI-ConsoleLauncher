@@ -1,15 +1,18 @@
 package ohi.andre.consolelauncher.managers.launchable
 
-import android.app.Activity
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Bundle
+import android.os.SystemClock
 import android.util.Log
+import androidx.browser.customtabs.CustomTabsCallback
 import androidx.browser.customtabs.CustomTabsClient
 import androidx.browser.customtabs.CustomTabsIntent
 import androidx.browser.customtabs.CustomTabsServiceConnection
 import androidx.browser.customtabs.CustomTabsSession
+import ohi.andre.consolelauncher.WebTabActivity
 
 /**
  * Opens web launchers in a Custom Tab of the user's browser, so pages get the browser's own
@@ -29,6 +32,25 @@ object WebTabs {
     @Volatile
     private var session: CustomTabsSession? = null
 
+    /** When the browser last reported a tab being minimized ([SystemClock.elapsedRealtime]); null
+     * if never, or if it was expanded again since. */
+    @Volatile
+    var lastMinimizedAt: Long? = null
+        internal set
+
+    /** Keeps receiving events after [unbind], for tabs opened with the session. */
+    internal val callback = object : CustomTabsCallback() {
+        override fun onMinimized(extras: Bundle) {
+            Log.i(TAG, "tab minimized")
+            lastMinimizedAt = SystemClock.elapsedRealtime()
+        }
+
+        override fun onUnminimized(extras: Bundle) {
+            Log.i(TAG, "tab expanded")
+            lastMinimizedAt = null
+        }
+    }
+
     /** Connects to the default browser's Custom Tabs service (or, if it has none, the first browser
      * that does) and warms it up. Does nothing if already bound or no browser supports Custom Tabs. */
     fun bind(context: Context) {
@@ -38,7 +60,7 @@ object WebTabs {
         val newConnection = object : CustomTabsServiceConnection() {
             override fun onCustomTabsServiceConnected(name: ComponentName, client: CustomTabsClient) {
                 client.warmup(0)
-                session = client.newSession(null)
+                session = client.newSession(callback)
             }
 
             override fun onServiceDisconnected(name: ComponentName) {
@@ -71,18 +93,16 @@ object WebTabs {
      * on top, so a browser without Custom Tabs support simply opens the page as a normal tab.
      * With a warmed-up [session] it targets that browser directly; without one it goes to whatever
      * handles web links.
+     *
+     * Only [WebTabActivity] should start it: the tab joins the task of the activity that starts it.
      */
-    fun intentFor(context: Context, url: String): Intent {
+    fun intentFor(url: String): Intent {
         val builder = session?.let { CustomTabsIntent.Builder(it) } ?: CustomTabsIntent.Builder()
-        val intent = builder
+        return builder
             .setShowTitle(true)
             .setShareState(CustomTabsIntent.SHARE_STATE_ON)
             .build()
             .intent
             .setData(Uri.parse(url))
-        // Started from the launcher activity, the tab opens on top of it in the launcher's own task,
-        // so Back returns to the terminal; any other context needs a task of its own.
-        if (context !is Activity) intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        return intent
     }
 }

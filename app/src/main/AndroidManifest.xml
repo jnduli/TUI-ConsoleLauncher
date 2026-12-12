@@ -128,6 +128,13 @@
             </intent-filter>
         </activity>
 
+        <!-- Invisible root of each web launcher's task. The default taskAffinity keeps it out of
+             LauncherActivity's task, which Android clears on Home and hides from Recents. -->
+        <activity
+            android:name=".WebTabActivity"
+            android:exported="false"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
         <receiver
             android:name=".tuils.stuff.PolicyReceiver"
             android:description="@string/admin_permission"

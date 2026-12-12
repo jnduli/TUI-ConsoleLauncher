@@ -7,7 +7,7 @@ import android.net.Uri
 import kotlinx.parcelize.Parcelize
 import kotlinx.serialization.Serializable
 import nl.adaptivity.xmlutil.serialization.XmlSerialName
-import ohi.andre.consolelauncher.cli.ActivityStarter
+import ohi.andre.consolelauncher.WebTabActivity
 import ohi.andre.consolelauncher.commands.CommandResult
 
 @Parcelize
@@ -15,16 +15,24 @@ import ohi.andre.consolelauncher.commands.CommandResult
 @XmlSerialName("web", "", "")
 data class WebLauncher(val name: String, val url: String, override var launchTimes: Int = 0) : Launchable, android.os.Parcelable {
 
-    // No activity of ours renders web launchers any more (they open in a Custom Tab); this name is
+    // WebActivity no longer exists (pages open in a Custom Tab, see WebTabActivity); this name is
     // kept unchanged because AppsManager matches launchables by componentName.
     @kotlinx.serialization.Transient
     override var componentName: ComponentName? = ComponentName("ohi.andre.consolelauncher", "ohi.andre.consolelauncher.WebActivity")
 
-    override fun toIntent(context: Context): Intent = WebTabs.intentFor(context, url)
+    /** Returns to this launcher's page if it is still open, otherwise opens it. */
+    override fun launch(context: Context): CommandResult {
+        launchTimes++
+        if (WebTabActivity.resume(context, this)) return CommandResult.Empty
+        return WebTabActivity.open(context, this, url)
+    }
 
+    override fun toIntent(context: Context): Intent = WebTabActivity.intentFor(context, this, url)
+
+    /** Always loads the new search, replacing this launcher's page if one is open. */
     fun launchWithQuery(context: Context, query: String): CommandResult {
         val resolvedUrl = url.replace("%s", Uri.encode(query))
-        return ActivityStarter.start(context, WebTabs.intentFor(context, resolvedUrl), name)
+        return WebTabActivity.open(context, this, resolvedUrl)
     }
 
     override fun names() : Set<String>{
