@@ -17,10 +17,11 @@ android {
         applicationId "ohi.andre.consolelauncher"
 
         minSdkVersion 21
+        targetSdkVersion 28
         flavorDimensions "default"
 
-        versionName "v6.20-jnduli"
-        versionCode 209
+        versionName "v6.21-jnduli"
+        versionCode 210
     }
     buildTypes {
         release {
