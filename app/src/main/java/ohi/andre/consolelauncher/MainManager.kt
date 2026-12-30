@@ -199,7 +199,6 @@ class MainManager constructor(private var mContext: LauncherActivity) {
                 cntcts(contactManager),
                 config(),
                 ctrlc(shellHolder),
-                data(),
                 devutils(),
                 donate(),
                 exit(),

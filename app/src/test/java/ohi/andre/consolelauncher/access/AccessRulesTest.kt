@@ -88,7 +88,6 @@ class AccessRulesTest {
         Manifest.permission.ACCESS_WIFI_STATE,
         Manifest.permission.BLUETOOTH,
         Manifest.permission.BLUETOOTH_ADMIN,
-        Manifest.permission.CHANGE_NETWORK_STATE,
         Manifest.permission.CHANGE_WIFI_STATE,
         Manifest.permission.FOREGROUND_SERVICE,
         Manifest.permission.INTERNET,
