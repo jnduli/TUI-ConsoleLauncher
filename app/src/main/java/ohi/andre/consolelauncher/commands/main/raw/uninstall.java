@@ -3,7 +3,11 @@ package ohi.andre.consolelauncher.commands.main.raw;
 import android.content.Intent;
 import android.net.Uri;
 
+import java.util.Collections;
+import java.util.Set;
+
 import ohi.andre.consolelauncher.R;
+import ohi.andre.consolelauncher.access.Access;
 import ohi.andre.consolelauncher.commands.CommandAbstraction;
 import ohi.andre.consolelauncher.commands.CommandContext;
 import ohi.andre.consolelauncher.managers.launchable.AppLauncher;
@@ -22,6 +26,11 @@ public class uninstall implements CommandAbstraction {
         info.context.startActivity(uninstallIntent);
 
         return Tuils.EMPTYSTRING;
+    }
+
+    @Override
+    public Set<Access> access() {
+        return Collections.singleton(Access.UNINSTALL);
     }
 
     @Override

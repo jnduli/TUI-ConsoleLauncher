@@ -1,5 +1,6 @@
 package ohi.andre.consolelauncher.cli.builtin
 
+import ohi.andre.consolelauncher.access.Access
 import ohi.andre.consolelauncher.cli.ActionKind
 import ohi.andre.consolelauncher.cli.ActionResolver
 import ohi.andre.consolelauncher.cli.CliAction
@@ -15,6 +16,7 @@ class TuiBuiltinAction(
 ) : CliAction {
     override val kind = ActionKind.TUI_BUILTIN
     override val name: String = command.cmd.javaClass.simpleName
+    override val access: Set<Access> get() = command.access()
 
     override fun run(): CommandResult = command.execResult(ctx)
 }

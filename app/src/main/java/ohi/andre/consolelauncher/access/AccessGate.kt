@@ -1,0 +1,113 @@
+package ohi.andre.consolelauncher.access
+
+import android.content.Context
+import androidx.activity.ComponentActivity
+import androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions
+import androidx.core.app.ActivityCompat
+import androidx.lifecycle.Lifecycle
+import ohi.andre.consolelauncher.R
+import ohi.andre.consolelauncher.commands.CommandResult
+import java.util.concurrent.atomic.AtomicReference
+
+/**
+ * Decides whether a command may run, and asks for the access it's missing. This is the only place
+ * that prompts.
+ *
+ * @param afterGrant loads whatever depends on the new access (such as contacts), then calls `done`.
+ */
+class AccessGate(
+    private val context: Context,
+    private val requester: AccessRequester,
+    private val afterGrant: (granted: Set<Access>, done: () -> Unit) -> Unit,
+) {
+    /** The last line we printed a reason for. Running it again, or tapping `[grant]`, means "ask". */
+    @Volatile
+    private var explainedLine: String? = null
+
+    /**
+     * True if [line] can run now. Otherwise prints why through [print] or asks the user, and calls
+     * [rerun] if they grant everything.
+     *
+     * @param isRerun set when this call comes from [rerun]. It never asks again, so a line can't loop.
+     */
+    fun allows(
+        line: String,
+        required: Set<Access>,
+        isRerun: Boolean,
+        print: (CommandResult) -> Unit,
+        rerun: () -> Unit,
+    ): Boolean {
+        val missing = missing(required)
+        if (missing.isEmpty()) return true
+
+        val undeclared = missing.filter { it.kind == Access.Kind.INSTALL }
+        when {
+            undeclared.isNotEmpty() -> {
+                val names = undeclared.flatMap { it.permissions }.joinToString()
+                print(CommandResult.Error(context.getString(R.string.access_undeclared, line, names)))
+            }
+            isRerun -> print(CommandResult.Error(describe(line, missing)))
+            !requester.canPrompt || (explainedLine != line && missing.any(requester::shouldExplain)) -> {
+                explainedLine = line
+                val text = context.getString(R.string.access_grant, describe(line, missing))
+                print(CommandResult.Output(text, action = line))
+            }
+            else -> ask(line, missing, print, rerun)
+        }
+        return false
+    }
+
+    private fun ask(line: String, missing: Set<Access>, print: (CommandResult) -> Unit, rerun: () -> Unit) {
+        explainedLine = null
+        val asked = requester.request(missing) {
+            val denied = missing(missing)
+            if (denied.isEmpty()) afterGrant(missing, rerun)
+            else print(CommandResult.Output(describe(line, denied)))
+        }
+        if (!asked) print(CommandResult.Output(context.getString(R.string.output_waitingpermission)))
+    }
+
+    private fun missing(access: Set<Access>): Set<Access> = access.filterNotTo(linkedSetOf()) { it.isGranted(context) }
+
+    private fun describe(line: String, missing: Set<Access>): String =
+        missing.joinToString("\n") { context.getString(R.string.access_needed, line, context.getString(it.reason)) }
+}
+
+/** Asks the user for access. Only [AccessGate] should use this. An interface so tests can answer. */
+interface AccessRequester {
+    /** Whether a dialog can be shown now. False when T-UI isn't on screen. */
+    val canPrompt: Boolean
+
+    /** Whether Android wants us to give a reason before asking, because the user has said no before. */
+    fun shouldExplain(access: Access): Boolean
+
+    /**
+     * Shows the system dialog, then calls [onAnswered] on the main thread, whatever the answer.
+     * Returns false without asking if another request is still open.
+     */
+    fun request(access: Set<Access>, onAnswered: () -> Unit): Boolean
+}
+
+/** Must be created with [activity], since launchers have to be registered before it starts. */
+class ActivityAccessRequester(private val activity: ComponentActivity) : AccessRequester {
+    private val pending = AtomicReference<(() -> Unit)?>(null)
+
+    // The result map isn't used: it's empty when the request is cancelled, so callers check again.
+    private val launcher = activity.registerForActivityResult(RequestMultiplePermissions()) {
+        pending.getAndSet(null)?.invoke()
+    }
+
+    override val canPrompt: Boolean
+        get() = activity.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
+
+    override fun shouldExplain(access: Access): Boolean =
+        access.permissions.any { ActivityCompat.shouldShowRequestPermissionRationale(activity, it) }
+
+    override fun request(access: Set<Access>, onAnswered: () -> Unit): Boolean {
+        if (!pending.compareAndSet(null, onAnswered)) return false
+        val permissions = access.flatMap { it.permissions }.distinct().toTypedArray()
+        // Commands can get here from a background thread, e.g. through an alias.
+        activity.runOnUiThread { launcher.launch(permissions) }
+        return true
+    }
+}

@@ -7,7 +7,12 @@ package ohi.andre.consolelauncher.commands
  * `String?`, which [of]/[errorOf] adapt into this type via default bridge methods.
  */
 sealed class CommandResult {
-    data class Output(val text: CharSequence, val color: Int = Integer.MAX_VALUE) : CommandResult()
+    /** @param action a line to run when the text is tapped. */
+    data class Output(
+        val text: CharSequence,
+        val color: Int = Integer.MAX_VALUE,
+        val action: String? = null,
+    ) : CommandResult()
     object Empty : CommandResult()
     data class Error(val text: CharSequence) : CommandResult()
 

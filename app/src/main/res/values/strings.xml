@@ -114,6 +114,14 @@
     <!-- various errors -->
     <string name="output_nopermissions">You didn\'t grant the permission</string>
     <string name="output_waitingpermission">Waiting permission</string>
+
+    <!-- access: each reason completes access_needed -->
+    <string name="access_needed">%1$s needs %2$s</string>
+    <string name="access_grant">%1$s\n[grant]</string>
+    <string name="access_undeclared">%1$s can\'t run: %2$s is missing from T-UI\'s manifest. This is a bug in T-UI, not a setting you can change.</string>
+    <string name="access_contacts">contacts to look up names. Numbers still work.</string>
+    <string name="access_call">permission to make phone calls.</string>
+    <string name="access_uninstall">permission to ask Android to uninstall apps.</string>
     <string name="output_problemcamera">There was a problem while connecting to your device camera</string>
     <string name="output_invalidarg">Invalid argument</string>
     <string name="output_lessarg">Less arguments than expected</string>

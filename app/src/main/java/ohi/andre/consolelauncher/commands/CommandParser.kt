@@ -65,7 +65,8 @@ class CommandParser(
                     val arg = getArg(info, input, types[count]) ?: return null
 
                     if (!arg.found) {
-                        command.parseOutcome = Command.ParseOutcome.ArgNotFound(if (cmd is ParamCommand) count + 1 else count)
+                        command.parseOutcome = arg.needs?.let { Command.ParseOutcome.NeedsAccess(it) }
+                            ?: Command.ParseOutcome.ArgNotFound(if (cmd is ParamCommand) count + 1 else count)
                         args.add(input)
                         command.mArgs = args.toTypedArray()
                         command.nArgs = nArgs
@@ -98,7 +99,7 @@ class CommandParser(
         type: Int,
     ): ArgInfo? = when (type) {
         CommandAbstraction.FILE -> FileArgResolver.file(input, info.currentDirectory)
-        CommandAbstraction.CONTACTNUMBER -> ArgExtractors.contactNumber(input, contacts)
+        CommandAbstraction.CONTACTNUMBER -> ArgExtractors.contactNumber(input, contacts, info.context)
         CommandAbstraction.PLAIN_TEXT -> ArgExtractors.plainText(input)
         CommandAbstraction.VISIBLE_PACKAGE -> ArgExtractors.activityName(input, appsManager)
         CommandAbstraction.HIDDEN_PACKAGE -> ArgExtractors.hiddenPackage(input, appsManager)

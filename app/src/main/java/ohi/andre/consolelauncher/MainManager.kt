@@ -6,6 +6,8 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.os.Parcelable
 import androidx.localbroadcastmanager.content.LocalBroadcastManager
+import ohi.andre.consolelauncher.access.Access
+import ohi.andre.consolelauncher.access.AccessGate
 import ohi.andre.consolelauncher.cli.ActionDispatcher
 import ohi.andre.consolelauncher.cli.alias.AliasResolver
 import ohi.andre.consolelauncher.cli.builtin.TuiBuiltinResolver
@@ -44,6 +46,7 @@ import okhttp3.Cache
 import okhttp3.OkHttpClient
 import java.util.Locale
 import java.util.regex.Pattern
+import kotlin.concurrent.thread
 
 /*Copyright Francesco Andreuzzi
 
@@ -232,6 +235,12 @@ class MainManager constructor(private var mContext: LauncherActivity) {
 
         dispatcher = ActionDispatcher(
             mainPack,
+            AccessGate(mContext, mContext.accessRequester) { granted, done ->
+                thread {
+                    if (Access.CONTACTS in granted) contactManager?.loadContacts()
+                    mContext.runOnUiThread(done)
+                }
+            },
         ) { reenter ->
             val builtins = TuiBuiltinResolver(mainPack, parser)
             // Order matters: the first resolver that claims the input wins, and the shell is the

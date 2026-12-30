@@ -1,5 +1,6 @@
 package ohi.andre.consolelauncher.commands.main
 
+import ohi.andre.consolelauncher.access.Access
 import ohi.andre.consolelauncher.commands.CommandContext
 import ohi.andre.consolelauncher.commands.CommandResult
 
@@ -8,6 +9,9 @@ interface Param {
     fun args(): IntArray
     fun exec(pack: CommandContext): String?
     fun label(): String
+
+    /** Access this param needs on top of its command's. See [ohi.andre.consolelauncher.commands.CommandAbstraction.access]. */
+    fun access(): Set<Access> = emptySet()
 
     // Most params have nothing extra to say on these paths; override only when there's a
     // real message (an error, a help hint) to return.

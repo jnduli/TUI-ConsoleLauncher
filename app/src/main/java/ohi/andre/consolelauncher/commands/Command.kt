@@ -1,6 +1,7 @@
 package ohi.andre.consolelauncher.commands
 
 import ohi.andre.consolelauncher.R
+import ohi.andre.consolelauncher.access.Access
 import ohi.andre.consolelauncher.commands.main.Param
 import ohi.andre.consolelauncher.commands.main.specific.ParamCommand
 import ohi.andre.consolelauncher.tuils.Tuils
@@ -23,6 +24,9 @@ class Command {
 
         /** A later argument at [index] didn't parse against its expected type. */
         data class ArgNotFound(val index: Int) : ParseOutcome()
+
+        /** An argument can't be looked up without [access], so parse the line again once it's granted. */
+        data class NeedsAccess(val access: Access) : ParseOutcome()
     }
 
     lateinit var cmd: CommandAbstraction
@@ -31,12 +35,38 @@ class Command {
 
     @JvmField var parseOutcome: ParseOutcome = ParseOutcome.Ok
 
+    /**
+     * Everything this line needs before it can run. Empty if the line is invalid anyway: the user
+     * should see the error, not a permission dialog.
+     */
+    fun access(): Set<Access> {
+        val declared = cmd.access() + (param()?.access() ?: emptySet())
+        return when (val outcome = parseOutcome) {
+            is ParseOutcome.NeedsAccess -> declared + outcome.access
+            ParseOutcome.Ok -> if (hasEnoughArgs()) declared else emptySet()
+            else -> emptySet()
+        }
+    }
+
+    private fun param(): Param? = if (cmd is ParamCommand) mArgs.firstOrNull() as? Param else null
+
+    private fun hasEnoughArgs(): Boolean {
+        val cmd = cmd
+        if (cmd !is ParamCommand) return nArgs >= cmd.argType()!!.size
+        val param = param() ?: return false
+        return nArgs >= param.args().size + if (cmd.defaultParamReference() != null) 0 else 1
+    }
+
     @Throws(Exception::class)
     fun exec(info: CommandContext): String? = CommandResult.toLegacyString(execResult(info))
 
     @Throws(Exception::class)
     fun execResult(info: CommandContext): CommandResult {
         info.set(mArgs)
+        // Normally the gate has already dealt with this; access can still be revoked in between.
+        if (parseOutcome is ParseOutcome.NeedsAccess) {
+            return CommandResult.Error(info.context.getString(R.string.output_nopermissions))
+        }
         return validationError(cmd, info) ?: cmd.execResult(info)
     }
 
@@ -54,8 +84,7 @@ class Command {
             return param.onArgNotFoundResult(info, outcome.index)
         }
 
-        val minArgsNeeded = param.args().size + if (cmd.defaultParamReference() != null) 0 else 1
-        if (nArgs < minArgsNeeded) {
+        if (!hasEnoughArgs()) {
             return param.onNotArgEnoughResult(info, nArgs)
         }
 
@@ -68,8 +97,7 @@ class Command {
             return cmd.onArgNotFoundResult(info, outcome.index)
         }
 
-        val argTypes = cmd.argType()!!
-        if (nArgs < argTypes.size) {
+        if (!hasEnoughArgs()) {
             return cmd.onNotArgEnoughResult(info, nArgs)
         }
 

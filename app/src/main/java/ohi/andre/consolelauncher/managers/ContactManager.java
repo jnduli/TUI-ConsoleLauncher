@@ -1,19 +1,14 @@
 package ohi.andre.consolelauncher.managers;
 
-import android.Manifest;
-import android.app.Activity;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
-import android.content.pm.PackageManager;
 import android.database.Cursor;
 import android.net.Uri;
 import android.provider.ContactsContract;
 
 import androidx.annotation.NonNull;
-import androidx.core.app.ActivityCompat;
-import androidx.core.content.ContextCompat;
 import androidx.localbroadcastmanager.content.LocalBroadcastManager;
 
 import java.util.ArrayList;
@@ -23,7 +18,7 @@ import java.util.List;
 
 import it.andreuzzi.comparestring2.StringableObject;
 import ohi.andre.consolelauncher.BuildConfig;
-import ohi.andre.consolelauncher.LauncherActivity;
+import ohi.andre.consolelauncher.access.Access;
 import ohi.andre.consolelauncher.tuils.StoppableThread;
 import ohi.andre.consolelauncher.tuils.Tuils;
 
@@ -32,16 +27,14 @@ public class ContactManager {
     public static String ACTION_REFRESH = BuildConfig.APPLICATION_ID + ".refresh_contacts";
 
     private Context context;
-    private List<Contact> contacts;
+    private volatile List<Contact> contacts;
 
     private BroadcastReceiver receiver;
 
     public ContactManager(Context context) {
         this.context = context;
 
-        if (ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED) {
-            refreshContacts(context);
-        }
+        refreshContacts(context);
 
         IntentFilter filter = new IntentFilter();
         filter.addAction(ACTION_REFRESH);
@@ -62,90 +55,94 @@ public class ContactManager {
         LocalBroadcastManager.getInstance(context.getApplicationContext()).unregisterReceiver(receiver);
     }
 
+    /** Reloads contacts in the background. Does nothing without contacts access; it never asks for it. */
     public void refreshContacts(final Context context) {
-        if (ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) {
-            ActivityCompat.requestPermissions((Activity) context, new String[]{Manifest.permission.READ_CONTACTS}, LauncherActivity.COMMAND_SUGGESTION_REQUEST_PERMISSION);
-            return;
-        }
+        if (!Access.CONTACTS.isGranted(context)) return;
 
         new StoppableThread() {
             @Override
             public void run() {
                 super.run();
-
-                if(contacts == null) {
-                    contacts = new ArrayList<>();
-                } else {
-                    contacts.clear();
-                }
-                List<Contact> contacts = ContactManager.this.contacts;
-
-                Cursor phones = context.getContentResolver().query(ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
-                        new String[] {ContactsContract.Contacts.DISPLAY_NAME, ContactsContract.Data.CONTACT_ID, ContactsContract.CommonDataKinds.Phone.NUMBER, ContactsContract.Data.IS_SUPER_PRIMARY,}, null, null,
-                        ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME + " ASC");
-
-                if (phones != null) {
-
-                    int lastId = -1;
-                    List<String> lastNumbers = new ArrayList<>();
-                    List<String> nrml = new ArrayList<>();
-                    int defaultNumber = 0;
-                    String name = null, number;
-                    int id, prim;
-
-                    while (phones.moveToNext()) {
-                        id = phones.getInt(phones.getColumnIndex(ContactsContract.Data.CONTACT_ID));
-                        number = phones.getString(phones.getColumnIndex(ContactsContract.CommonDataKinds.Phone.NUMBER));
-
-                        prim = phones.getInt(phones.getColumnIndex(ContactsContract.Data.IS_SUPER_PRIMARY));
-                        if(prim > 0) {
-                            defaultNumber = lastNumbers.size();
-                        }
-
-                        if(number == null || number.length() == 0) continue;
-
-                        if(phones.isFirst()) {
-                            lastId = id;
-                            name = phones.getString(phones.getColumnIndex(ContactsContract.Contacts.DISPLAY_NAME));
-                        } else if(id != lastId || phones.isLast()) {
-                            lastId = id;
-
-                            contacts.add(new Contact(name, lastNumbers, defaultNumber));
-
-                            lastNumbers = new ArrayList<>();
-                            nrml = new ArrayList<>();
-                            name = null;
-                            defaultNumber = 0;
-
-                            name = phones.getString(phones.getColumnIndex(ContactsContract.Contacts.DISPLAY_NAME));
-                        }
-
-                        String normalized = number.replaceAll(Tuils.SPACE, Tuils.EMPTYSTRING);
-                        if(!nrml.contains(normalized)) {
-                            nrml.add(normalized);
-                            lastNumbers.add(number);
-                        }
-
-                        if(name != null && phones.isLast()) {
-                            contacts.add(new Contact(name, lastNumbers, defaultNumber));
-                        }
-                    }
-                    phones.close();
-                }
-
-                Iterator<Contact> iterator = contacts.iterator();
-                while(iterator.hasNext()) {
-                    Contact c = iterator.next();
-                    if(c.numbers.size() == 0) iterator.remove();
-                }
-
-                Collections.sort(contacts);
+                loadContacts();
             }
         }.start();
     }
 
+    /** The loaded contacts, loading them first if needed. Empty without contacts access. */
+    private synchronized List<Contact> loaded() {
+        if (contacts == null && Access.CONTACTS.isGranted(context)) loadContacts();
+        return contacts == null ? Collections.emptyList() : contacts;
+    }
+
+    /** Loads contacts on this thread. Replaces the list instead of changing it, so readers are safe. */
+    public synchronized void loadContacts() {
+        List<Contact> contacts = new ArrayList<>();
+
+        Cursor phones = context.getContentResolver().query(ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
+                new String[] {ContactsContract.Contacts.DISPLAY_NAME, ContactsContract.Data.CONTACT_ID, ContactsContract.CommonDataKinds.Phone.NUMBER, ContactsContract.Data.IS_SUPER_PRIMARY,}, null, null,
+                ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME + " ASC");
+
+        if (phones != null) {
+
+            int lastId = -1;
+            List<String> lastNumbers = new ArrayList<>();
+            List<String> nrml = new ArrayList<>();
+            int defaultNumber = 0;
+            String name = null, number;
+            int id, prim;
+
+            while (phones.moveToNext()) {
+                id = phones.getInt(phones.getColumnIndex(ContactsContract.Data.CONTACT_ID));
+                number = phones.getString(phones.getColumnIndex(ContactsContract.CommonDataKinds.Phone.NUMBER));
+
+                prim = phones.getInt(phones.getColumnIndex(ContactsContract.Data.IS_SUPER_PRIMARY));
+                if(prim > 0) {
+                    defaultNumber = lastNumbers.size();
+                }
+
+                if(number == null || number.length() == 0) continue;
+
+                if(phones.isFirst()) {
+                    lastId = id;
+                    name = phones.getString(phones.getColumnIndex(ContactsContract.Contacts.DISPLAY_NAME));
+                } else if(id != lastId || phones.isLast()) {
+                    lastId = id;
+
+                    contacts.add(new Contact(name, lastNumbers, defaultNumber));
+
+                    lastNumbers = new ArrayList<>();
+                    nrml = new ArrayList<>();
+                    name = null;
+                    defaultNumber = 0;
+
+                    name = phones.getString(phones.getColumnIndex(ContactsContract.Contacts.DISPLAY_NAME));
+                }
+
+                String normalized = number.replaceAll(Tuils.SPACE, Tuils.EMPTYSTRING);
+                if(!nrml.contains(normalized)) {
+                    nrml.add(normalized);
+                    lastNumbers.add(number);
+                }
+
+                if(name != null && phones.isLast()) {
+                    contacts.add(new Contact(name, lastNumbers, defaultNumber));
+                }
+            }
+            phones.close();
+        }
+
+        Iterator<Contact> iterator = contacts.iterator();
+        while(iterator.hasNext()) {
+            Contact c = iterator.next();
+            if(c.numbers.size() == 0) iterator.remove();
+        }
+
+        Collections.sort(contacts);
+        this.contacts = contacts;
+    }
+
     public List<String> listNames() {
-        if(contacts == null || contacts.size() == 0) refreshContacts(context);
+        List<Contact> contacts = loaded();
 
         List<String> names = new ArrayList<>();
         for(Contact c : contacts) names.add(c.name);
@@ -153,13 +150,13 @@ public class ContactManager {
     }
 
     public List<Contact> getContacts() {
-        if(contacts == null || contacts.size() == 0) refreshContacts(context);
+        List<Contact> contacts = loaded();
 
         return new ArrayList<>(contacts);
     }
 
     public List<String> listNamesAndNumbers() {
-        if(contacts == null || contacts.size() == 0) refreshContacts(context);
+        List<Contact> contacts = loaded();
 
         List<String> c = new ArrayList<>();
 
@@ -257,7 +254,7 @@ public class ContactManager {
     }
 
     public String findNumber(String name) {
-        if(contacts == null) refreshContacts(context);
+        List<Contact> contacts = loaded();
 
         for(int count = 0; count < contacts.size(); count++) {
             Contact c = contacts.get(count);

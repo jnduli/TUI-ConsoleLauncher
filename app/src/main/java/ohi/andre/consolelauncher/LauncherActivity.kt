@@ -26,6 +26,8 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.localbroadcastmanager.content.LocalBroadcastManager
+import ohi.andre.consolelauncher.access.AccessRequester
+import ohi.andre.consolelauncher.access.ActivityAccessRequester
 import ohi.andre.consolelauncher.compose.StatusPanel
 import ohi.andre.consolelauncher.managers.RegexManager
 import ohi.andre.consolelauncher.managers.TerminalManager
@@ -63,6 +65,8 @@ import java.util.Queue
 class LauncherActivity : AppCompatActivity(), Reloadable {
     private var ui: UIManager? = null
     private var main: MainManager? = null
+
+    val accessRequester: AccessRequester = ActivityAccessRequester(this)
 
     private var privateIOReceiver: PrivateIOReceiver? = null
     private var publicIOReceiver: PublicIOReceiver? = null
@@ -579,12 +583,6 @@ class LauncherActivity : AppCompatActivity(), Reloadable {
             COMMAND_REQUEST_PERMISSION -> {
                 main?.let { m -> m.mainPack.lastCommand?.let { m.onCommand(it) } }
             }
-            COMMAND_SUGGESTION_REQUEST_PERMISSION -> {
-                ui?.setOutput(
-                    getString(R.string.output_nopermissions),
-                    TerminalManager.CATEGORY_OUTPUT
-                )
-            }
         }
     }
 
@@ -707,7 +705,6 @@ class LauncherActivity : AppCompatActivity(), Reloadable {
 
         const val COMMAND_REQUEST_PERMISSION: Int = 10
         const val STORAGE_PERMISSION: Int = 11
-        const val COMMAND_SUGGESTION_REQUEST_PERMISSION: Int = 12
         const val LOCATION_REQUEST_PERMISSION: Int = 13
         const val CONNECTIVITY_PERMISSION: Int = 14
 

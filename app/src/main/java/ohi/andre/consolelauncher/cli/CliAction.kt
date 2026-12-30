@@ -1,5 +1,6 @@
 package ohi.andre.consolelauncher.cli
 
+import ohi.andre.consolelauncher.access.Access
 import ohi.andre.consolelauncher.commands.CommandResult
 
 /** Every kind of thing the CLI can run. [tag] prefixes the action's name in logs. */
@@ -21,6 +22,9 @@ interface CliAction {
 
     /** `kind:name` identifier used in logs, e.g. `web:gmail`, `builtin:search`, `shell:ls`. */
     val label: String get() = "${kind.tag}:$name"
+
+    /** What has to be granted before [run]. The dispatcher asks for anything missing. */
+    val access: Set<Access> get() = emptySet()
 
     fun run(): CommandResult
 }

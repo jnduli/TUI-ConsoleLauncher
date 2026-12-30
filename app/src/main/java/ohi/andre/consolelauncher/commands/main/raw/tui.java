@@ -8,10 +8,14 @@ import android.net.Uri;
 
 import androidx.localbroadcastmanager.content.LocalBroadcastManager;
 
+import java.util.Collections;
+import java.util.Set;
+
 import ohi.andre.consolelauncher.BuildConfig;
 import ohi.andre.consolelauncher.LauncherActivity;
 import ohi.andre.consolelauncher.R;
 import ohi.andre.consolelauncher.UIManager;
+import ohi.andre.consolelauncher.access.Access;
 import ohi.andre.consolelauncher.commands.CommandAbstraction;
 import ohi.andre.consolelauncher.commands.CommandsPreferences;
 import ohi.andre.consolelauncher.commands.CommandContext;
@@ -33,6 +37,11 @@ public class tui extends ParamCommand {
     private enum Param implements ohi.andre.consolelauncher.commands.main.Param {
 
         rm {
+            @Override
+            public Set<Access> access() {
+                return Collections.singleton(Access.UNINSTALL);
+            }
+
             @Override
             public String exec(CommandContext pack) {
                 CommandContext info = (CommandContext) pack;

@@ -1,11 +1,20 @@
 package ohi.andre.consolelauncher.commands
 
+import ohi.andre.consolelauncher.access.Access
+
 interface CommandAbstraction {
     @Throws(Exception::class)
     fun exec(pack: CommandContext): String?
     fun argType(): IntArray?
     fun priority(): Int
     fun helpRes(): Int
+
+    /**
+     * Access this command always needs. It's granted by the time [exec] runs, so commands never ask
+     * for it themselves. Access needed only to understand an argument is reported by the parser.
+     */
+    fun access(): Set<Access> = emptySet()
+
     // Most commands have nothing extra to say on these paths; override only when there's a
     // real message (an error, a help hint) to return.
     fun onArgNotFound(pack: CommandContext, indexNotFound: Int): String? = null

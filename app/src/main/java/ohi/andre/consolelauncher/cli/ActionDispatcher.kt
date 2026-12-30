@@ -3,6 +3,7 @@ package ohi.andre.consolelauncher.cli
 import android.graphics.Color
 import android.os.SystemClock
 import android.util.Log
+import ohi.andre.consolelauncher.access.AccessGate
 import ohi.andre.consolelauncher.commands.CommandContext
 import ohi.andre.consolelauncher.commands.CommandResult
 import ohi.andre.consolelauncher.managers.TerminalManager
@@ -18,11 +19,13 @@ import ohi.andre.consolelauncher.tuils.StringTuils
  * Resolving runs on the caller's thread (resolvers fill the shared [CommandContext]); actions
  * always run on a background thread.
  *
+ * @param gate holds back actions whose [CliAction.access] isn't granted, and asks for it.
  * @param resolvers builds the ordered resolver list from a `reenter` function that feeds a line
  *   back into the pipeline (used by aliases).
  */
 class ActionDispatcher(
     private val ctx: CommandContext,
+    private val gate: AccessGate,
     resolvers: (reenter: (String) -> Unit) -> List<ActionResolver>,
 ) {
     private val resolvers: List<ActionResolver> = resolvers(::submit)
@@ -35,10 +38,17 @@ class ActionDispatcher(
      * resolving [line] again, which could pick a different target (a builtin with the same name,
      * or another app with the same label).
      */
-    fun submit(action: CliAction, line: String) = execute(action, StringTuils.removeUnncesarySpaces(line))
+    fun submit(action: CliAction, line: String) = submit(action, StringTuils.removeUnncesarySpaces(line), false)
 
-    /** Resolves [input] with the first matching resolver and runs it. */
-    private fun dispatch(input: String) {
+    private fun submit(action: CliAction, input: String, isRerun: Boolean) {
+        if (gate.allows(input, action.access, isRerun, ::render) { submit(action, input, true) }) execute(action, input)
+    }
+
+    /**
+     * Resolves [input] with the first matching resolver and runs it. If it needs access that the
+     * user then grants, [input] is resolved again, since names may only resolve with that access.
+     */
+    private fun dispatch(input: String, isRerun: Boolean = false) {
         ctx.clear()
         val action = try {
             resolvers.firstNotNullOfOrNull { it.resolve(input) }
@@ -50,6 +60,10 @@ class ActionDispatcher(
 
         if (action == null) {
             Log.d(TAG, "'$input' -> no action")
+            return
+        }
+        if (!gate.allows(input, action.access, isRerun, ::render) { dispatch(input, isRerun = true) }) {
+            Log.d(TAG, "'$input' -> ${action.label} held back, needs ${action.access}")
             return
         }
         execute(action, input)
@@ -99,6 +113,7 @@ class ActionDispatcher(
                 result.text,
                 result.color,
                 TerminalManager.CATEGORY_OUTPUT,
+                result.action,
             )
             is CommandResult.Error -> OutputTuils.sendOutput(
                 ctx.context,

@@ -1,6 +1,8 @@
 package ohi.andre.consolelauncher.commands
 
+import android.content.Context
 import android.graphics.Color
+import ohi.andre.consolelauncher.access.Access
 import ohi.andre.consolelauncher.managers.AppsManager
 import ohi.andre.consolelauncher.managers.ContactManager
 import ohi.andre.consolelauncher.managers.HTMLExtractManager
@@ -148,7 +150,12 @@ object ArgExtractors {
         return if (info == null) ArgInfo(input, null, true, 1) else ArgInfo(info, null, true, 1)
     }
 
-    fun contactNumber(input: String, contacts: ContactManager?): ArgInfo {
+    /** A number as typed, or the number of the contact with that name, which needs contacts access. */
+    fun contactNumber(input: String, contacts: ContactManager?, context: Context): ArgInfo {
+        if (!StringTuils.isPhoneNumber(input) && !Access.CONTACTS.isGranted(context)) {
+            return ArgInfo(null, input, false, 0, needs = Access.CONTACTS)
+        }
+
         val number = when {
             StringTuils.isPhoneNumber(input) -> input
             contacts == null -> null
