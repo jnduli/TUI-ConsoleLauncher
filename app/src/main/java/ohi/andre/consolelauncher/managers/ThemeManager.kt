@@ -8,6 +8,7 @@ import androidx.localbroadcastmanager.content.LocalBroadcastManager
 import ohi.andre.consolelauncher.BuildConfig
 import ohi.andre.consolelauncher.R
 import ohi.andre.consolelauncher.managers.xml.XMLPrefsManager.XMLPrefsRoot
+import ohi.andre.consolelauncher.tuils.OutputTuils
 import ohi.andre.consolelauncher.tuils.Tuils
 import ohi.andre.consolelauncher.tuils.interfaces.Reloadable
 
@@ -41,8 +42,14 @@ class ThemeManager(
     }
 
     private fun revert() {
-        restorePrefs(XMLPrefsRoot.THEME)
-        restorePrefs(XMLPrefsRoot.SUGGESTIONS)
+        // Restoring replaces the current colors, so without a backup it would only wipe them.
+        val backedUp = listOf(XMLPrefsRoot.THEME, XMLPrefsRoot.SUGGESTIONS).filter { backupOf(it).all.isNotEmpty() }
+        if (backedUp.isEmpty()) {
+            OutputTuils.sendOutput(context, R.string.theme_old_not_found)
+            return
+        }
+
+        backedUp.forEach(::restorePrefs)
         reloadable.reload()
     }
 
@@ -57,9 +64,12 @@ class ThemeManager(
         reloadable.reload()
     }
 
+    private fun backupOf(root: XMLPrefsRoot) =
+        context.getSharedPreferences(root.path + BACKUP_SUFFIX, Context.MODE_PRIVATE)
+
     private fun backupPrefs(root: XMLPrefsRoot) {
         val live = context.getSharedPreferences(root.path, Context.MODE_PRIVATE)
-        val backup = context.getSharedPreferences(root.path + BACKUP_SUFFIX, Context.MODE_PRIVATE)
+        val backup = backupOf(root)
 
         val editor = backup.edit()
         editor.clear()
@@ -70,7 +80,7 @@ class ThemeManager(
     }
 
     private fun restorePrefs(root: XMLPrefsRoot) {
-        val backup = context.getSharedPreferences(root.path + BACKUP_SUFFIX, Context.MODE_PRIVATE)
+        val backup = backupOf(root)
 
         val list = root.getValues()
         list.clear()
