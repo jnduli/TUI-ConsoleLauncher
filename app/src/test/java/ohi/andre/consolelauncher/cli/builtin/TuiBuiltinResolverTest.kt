@@ -24,7 +24,6 @@ class TuiBuiltinResolverTest {
     @Test
     fun builtinNameResolvesToThatBuiltin() {
         assertEquals("builtin:clear", resolver.resolve("clear")?.label)
-        assertEquals("clear", ctx.lastCommand)
     }
 
     @Test

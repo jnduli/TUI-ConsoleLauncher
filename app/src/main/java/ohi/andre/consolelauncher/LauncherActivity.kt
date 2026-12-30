@@ -1,7 +1,5 @@
 package ohi.andre.consolelauncher
 
-import android.Manifest
-import android.app.AlertDialog
 import android.content.ComponentName
 import android.content.Intent
 import android.content.IntentFilter
@@ -9,13 +7,10 @@ import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.graphics.Color
-import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
-import android.provider.Settings
 import android.text.TextUtils
-import android.util.Log
 import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
@@ -23,8 +18,6 @@ import android.view.Window
 import android.view.WindowManager
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
-import androidx.core.app.ActivityCompat
-import androidx.core.content.ContextCompat
 import androidx.localbroadcastmanager.content.LocalBroadcastManager
 import ohi.andre.consolelauncher.access.AccessRequester
 import ohi.andre.consolelauncher.access.ActivityAccessRequester
@@ -74,14 +67,6 @@ class LauncherActivity : AppCompatActivity(), Reloadable {
     private var openKeyboardOnStart = false
     private var canApplyTheme = false
     private var backButtonEnabled = false
-
-    // Permissions we need to request
-    private val REQUIRED_STORAGE_PERMISSIONS = arrayOf(
-        Manifest.permission.READ_EXTERNAL_STORAGE,
-        Manifest.permission.WRITE_EXTERNAL_STORAGE,
-    )
-
-
 
     private lateinit var categories: MutableSet<ReloadMessageCategory>
     private val stopActivity = Runnable {
@@ -488,158 +473,6 @@ class LauncherActivity : AppCompatActivity(), Reloadable {
         if (hasFocus) ui?.focusTerminal()
     }
 
-    private fun checkAndRequestStoragePermissions() {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) {
-            // Permissions are granted at install time for API < 23
-            Log.d(TAG, "Running on API < 23. Permissions granted at install time.")
-            return
-        }
-        val allPermissionsGranted = REQUIRED_STORAGE_PERMISSIONS.all {
-            ContextCompat.checkSelfPermission(this, it) == PackageManager.PERMISSION_GRANTED
-        }
-        if (allPermissionsGranted) {
-            Log.d(TAG, "Running on API >= 23. Permissions already granted.")
-        } else {
-            Log.d(TAG, "Running on API >= 23. Requesting permissions.")
-            ActivityCompat.requestPermissions(
-                this,
-                REQUIRED_STORAGE_PERMISSIONS,
-                STORAGE_PERMISSION
-            )
-        }
-    }
-
-
-    public fun checkAndRequestPermissions(permissions: Array<String>, requestCode: Int) {
-        val allPermissionsGranted = permissions.all {
-            ContextCompat.checkSelfPermission(this, it) == PackageManager.PERMISSION_GRANTED
-        }
-        if (allPermissionsGranted) {
-            Log.d(TAG, "All permissions granted.")
-        } else {
-            Log.d(TAG, "Requesting permissions.")
-            ActivityCompat.requestPermissions(
-                this,
-                permissions,
-                requestCode
-            )
-        }
-    }
-
-    override fun onRequestPermissionsResult(
-        requestCode: Int,
-        permissions: Array<out String>,
-        grantResults: IntArray
-    ) {
-        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (grantResults.isNotEmpty() && grantResults.all { it == PackageManager.PERMISSION_GRANTED }) {
-            // All requested permissions have been granted
-            val message = "Permissions ${permissions.contentToString()} granted by user."
-            Log.d(TAG, message)
-            onPermissionGranted(requestCode)
-        } else {
-            // At least one permission was denied
-            val message = "Permissions ${permissions.contentToString()} denied by user."
-            Log.d(TAG, message)
-            handlePermissionDenied(requestCode)
-        }
-    }
-
-    private fun onPermissionGranted(requestCode: Int) {
-        when (requestCode) {
-            STORAGE_PERMISSION -> {
-                Log.d(TAG, "Storage permission granted, nothing more to do")
-            }
-            CONNECTIVITY_PERMISSION -> {
-                Log.d(TAG, "Connectivity permissions granted, nothing more to do")
-            }
-            COMMAND_REQUEST_PERMISSION -> {
-                main?.let { m -> m.mainPack.lastCommand?.let { m.onCommand(it) } }
-            }
-        }
-    }
-
-    private fun handlePermissionDenied(requestCode: Int) {
-        when (requestCode) {
-            STORAGE_PERMISSION -> {
-                // Check if the user has permanently denied the permission (i.e., checked "Don't ask again")
-                // shouldShowRequestPermissionRationale returns false if the user has permanently denied or it's the first time asking
-                if (ActivityCompat.shouldShowRequestPermissionRationale(
-                        this,
-                        Manifest.permission.WRITE_EXTERNAL_STORAGE
-                    )
-                ) {
-                    val permission_rationale = "This app needs storage permission to save and load files. Please grant it."
-                    showPermissionRationaleDialog(permission_rationale, REQUIRED_STORAGE_PERMISSIONS, STORAGE_PERMISSION)
-                } else {
-                    val msg = "Storage permission was permanently denied. You need to go to app settings to grant it manually for this feature to work."
-                    val limited_fn_msg = "Storage permission denied. Functionality limited."
-                    showSettingsDialog(msg, limited_fn_msg)
-                }
-            }
-            CONNECTIVITY_PERMISSION -> {
-
-                val should_show_rationale = REQUIRED_CONNECTIVITY_PERMISSIONS.any {
-                    ActivityCompat.shouldShowRequestPermissionRationale(this, it)
-                }
-                if (should_show_rationale == true) {
-                    val permission_rationale = "This app needs connectivity permission to display this info in the UI. Please grant it."
-                    showPermissionRationaleDialog(permission_rationale, REQUIRED_CONNECTIVITY_PERMISSIONS, CONNECTIVITY_PERMISSION)
-                } else {
-                    val msg = "Connectivity  permission was permanently denied. You need to go to app settings to grant it manually for this feature to work."
-                    val limited_fn_msg = "Connectivity permission denied. Functionality limited."
-                    showSettingsDialog(msg, limited_fn_msg)
-                }
-            }
-            COMMAND_REQUEST_PERMISSION -> {
-                ui?.setOutput(
-                    getString(R.string.output_nopermissions),
-                    TerminalManager.CATEGORY_OUTPUT
-                )
-            }
-        }
-    }
-
-    private fun showPermissionRationaleDialog(permission_rationale: String, permissions: Array<out String>, requestCode: Int) {
-        AlertDialog.Builder(this)
-            .setTitle("Permission Needed")
-            .setMessage(permission_rationale)
-            .setPositiveButton("Grant") { dialog, _ ->
-                dialog.dismiss()
-                // Request permissions again
-                ActivityCompat.requestPermissions(
-                    this,
-                    permissions,
-                    requestCode,
-                )
-            }
-            .setNegativeButton("Cancel") { dialog, _ ->
-                dialog.dismiss()
-                Toast.makeText(this, "Storage permission denied. Functionality limited.", Toast.LENGTH_LONG).show()
-            }
-            .create()
-            .show()
-    }
-
-    private fun showSettingsDialog(rationale_msg: String, limited_fn_msg: String) {
-        AlertDialog.Builder(this)
-            .setTitle("Permission Permanently Denied")
-            .setMessage(rationale_msg)
-            .setPositiveButton("Go to Settings") { dialog, _ ->
-                dialog.dismiss()
-                val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
-                val uri = Uri.fromParts("package", packageName, null)
-                intent.data = uri
-                startActivity(intent)
-            }
-            .setNegativeButton("Cancel") { dialog, _ ->
-                dialog.dismiss()
-                Toast.makeText(this, limited_fn_msg, Toast.LENGTH_LONG).show()
-            }
-            .create()
-            .show()
-    }
-
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
 
@@ -656,19 +489,5 @@ class LauncherActivity : AppCompatActivity(), Reloadable {
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
-    }
-
-    companion object {
-        private const val TAG = "LauncherActivity"
-
-        const val COMMAND_REQUEST_PERMISSION: Int = 10
-        const val STORAGE_PERMISSION: Int = 11
-        const val CONNECTIVITY_PERMISSION: Int = 14
-
-        val REQUIRED_CONNECTIVITY_PERMISSIONS = arrayOf(
-            Manifest.permission.READ_PHONE_STATE,
-            Manifest.permission.ACCESS_WIFI_STATE,
-        )
-
     }
 }

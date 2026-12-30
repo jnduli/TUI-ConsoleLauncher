@@ -49,17 +49,12 @@ class AccessRulesTest {
         assertFalse(Access.isPreciseLocationGranted(app))
     }
 
-    /** Remove files from this list as they move to [Access]; never add to it. */
-    private val notMigratedYet = setOf(
-        "LauncherActivity.kt", "flash.java", "timer.java",
-    )
-
     @Test
     fun onlyTheAccessPackageChecksOrRequestsPermissions() {
         val offenders = File("src/main/java").walk()
             .filter { it.extension in setOf("kt", "java") && it.parentFile.name != "access" }
             .filter { file -> file.readText().let { "requestPermissions(" in it || "checkSelfPermission(" in it } }
             .map { it.name }.toSet()
-        assertEquals(notMigratedYet, offenders)
+        assertEquals(emptySet<String>(), offenders)
     }
 }

@@ -24,7 +24,6 @@ class CommandContext(
     @JvmField var currentDirectory: File = XMLPrefsManager.homeDirectory()
     @JvmField var res: Resources = context.resources
     @JvmField var cmdPrefs: CommandsPreferences = CommandsPreferences()
-    @JvmField var lastCommand: String? = null
 
     @Suppress("UNCHECKED_CAST")
     fun <T> get(c: Class<T>): T? = get() as T?

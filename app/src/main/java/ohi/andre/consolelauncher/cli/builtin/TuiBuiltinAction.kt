@@ -27,7 +27,6 @@ class TuiBuiltinResolver(
 ) : ActionResolver {
     override fun resolve(input: String): CliAction? {
         val command = parser.parse(input, ctx) ?: return null
-        ctx.lastCommand = input
         return TuiBuiltinAction(command, ctx)
     }
 }

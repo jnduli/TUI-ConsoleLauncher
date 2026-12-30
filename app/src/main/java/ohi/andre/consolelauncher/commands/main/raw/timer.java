@@ -3,18 +3,11 @@
  */
 package ohi.andre.consolelauncher.commands.main.raw;
 
-import android.Manifest;
-import android.app.Activity;
 import android.content.Intent;
-import android.content.pm.PackageManager;
 import android.provider.AlarmClock;
-
-import androidx.core.app.ActivityCompat;
-import androidx.core.content.ContextCompat;
 
 import java.util.ArrayList;
 
-import ohi.andre.consolelauncher.LauncherActivity;
 import ohi.andre.consolelauncher.R;
 import ohi.andre.consolelauncher.commands.CommandAbstraction;
 import ohi.andre.consolelauncher.commands.CommandContext;
@@ -22,10 +15,6 @@ import ohi.andre.consolelauncher.commands.CommandContext;
 public class timer implements CommandAbstraction {
     @Override
     public String exec(CommandContext pack) throws Exception {
-        if (ContextCompat.checkSelfPermission(pack.context, Manifest.permission.SET_ALARM) != PackageManager.PERMISSION_GRANTED) {
-            ActivityCompat.requestPermissions((Activity) pack.context, new String[]{Manifest.permission.SET_ALARM}, LauncherActivity.COMMAND_REQUEST_PERMISSION);
-            return pack.context.getString(R.string.output_waitingpermission);
-        }
         ArrayList<String> args = (ArrayList<String>) pack.getList();
         if (args.size() < 1) {
             return "Timer must have at least one argument";
