@@ -32,6 +32,7 @@ public class MessagesManager {
     List<String> original;
     List<String> copy;
 
+    /** In the tutorial, the next tip to show. Otherwise, commands since the last hint. */
     int count;
     Random random;
 
@@ -56,13 +57,7 @@ public class MessagesManager {
 
             String[] hints = context.getResources().getStringArray(R.array.tutorial);
             original = Arrays.asList(hints);
-
-            SharedPreferences.Editor editor = preferences.edit();
-            if(count < hints.length) {
-                OutputTuils.sendOutput(context, original.get(count), color);
-                editor.putInt(LAST_TUTORIAL_COUNT, ++count).apply();
-            }
-            else editor.putBoolean(NEED_TUTORIAL_KEY, false).apply();
+            showNextTip();
         } else {
             String[] hints = context.getResources().getStringArray(R.array.hints);
 
@@ -80,17 +75,13 @@ public class MessagesManager {
     }
 
     private void tryPrint() {
-        count++;
-
         if(tutorialMode) {
-            SharedPreferences.Editor editor = context.getSharedPreferences(PREFS_NAME, 0).edit();
-            if(count < original.size()) {
-                OutputTuils.sendOutput(context, original.get(count), color);
-                editor.putInt(LAST_TUTORIAL_COUNT, count).apply();
-            } else {
-                editor.putBoolean(NEED_TUTORIAL_KEY, false).apply();
-            }
-        } else if(count == REACH_THIS) {
+            showNextTip();
+            return;
+        }
+
+        count++;
+        if(count == REACH_THIS) {
             count = 0;
 
             if(donate) {
@@ -113,16 +104,21 @@ public class MessagesManager {
         }
     }
 
-    public void onDestroy() {
-        if(tutorialMode) {
-            SharedPreferences.Editor editor = context.getSharedPreferences(PREFS_NAME, 0).edit();
-
-            if(count + 1 < original.size()) {
-                editor.putInt(LAST_TUTORIAL_COUNT, count + 1).apply();
-            } else {
-                editor.putBoolean(NEED_TUTORIAL_KEY, false).apply();
-            }
+    /** Shows the tip at {@link #count}, if there's one left, and saves which one comes next. */
+    private void showNextTip() {
+        if(count < original.size()) {
+            OutputTuils.sendOutput(context, original.get(count), color);
+            count++;
         }
+
+        context.getSharedPreferences(PREFS_NAME, 0).edit()
+                .putInt(LAST_TUTORIAL_COUNT, count)
+                .putBoolean(NEED_TUTORIAL_KEY, count < original.size())
+                .apply();
+    }
+
+    public void onDestroy() {
+        handler.removeCallbacks(post);
     }
 
     public static boolean isShowingFirstTimeTutorial(Context context) {

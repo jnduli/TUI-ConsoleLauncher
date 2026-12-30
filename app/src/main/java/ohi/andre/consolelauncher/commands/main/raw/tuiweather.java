@@ -67,7 +67,7 @@ public class tuiweather extends ParamCommand {
         tutorial {
             @Override
             public String exec(CommandContext pack) {
-                pack.context.startActivity(SystemUtils.webPage("https://github.com/Andre1299/TUI-ConsoleLauncher/wiki/Weather/_edit"));
+                pack.context.startActivity(SystemUtils.webPage("https://github.com/Andre1299/TUI-ConsoleLauncher/wiki/Weather"));
                 return null;
             }
         },
