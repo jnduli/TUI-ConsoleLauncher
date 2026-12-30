@@ -72,8 +72,35 @@ class AccessRulesTest {
 
     @Test
     fun notificationAccessFollowsTheSystemSetting() {
-        assertFalse(Access.NOTIFICATIONS.isGranted(app))
-        Settings.Secure.putString(app.contentResolver, "enabled_notification_listeners", "${app.packageName}/.Listener")
+        val setting = "enabled_notification_listeners"
+        Settings.Secure.putString(app.contentResolver, setting, "${app.packageName}/.Listener")
         assertTrue(Access.NOTIFICATIONS.isGranted(app))
+
+        // Also resets AndroidX's static copy, which would otherwise leak into other tests.
+        Settings.Secure.putString(app.contentResolver, setting, "")
+        assertFalse(Access.NOTIFICATIONS.isGranted(app))
+    }
+
+    /** Android grants these at install without asking. Anything else in the manifest belongs in [Access]. */
+    private val neverAsked = setOf(
+        "com.android.alarm.permission.SET_ALARM",
+        Manifest.permission.ACCESS_NETWORK_STATE,
+        Manifest.permission.ACCESS_WIFI_STATE,
+        Manifest.permission.BLUETOOTH,
+        Manifest.permission.BLUETOOTH_ADMIN,
+        Manifest.permission.CHANGE_NETWORK_STATE,
+        Manifest.permission.CHANGE_WIFI_STATE,
+        Manifest.permission.FOREGROUND_SERVICE,
+        Manifest.permission.INTERNET,
+        Manifest.permission.QUERY_ALL_PACKAGES,
+        Manifest.permission.VIBRATE,
+    )
+
+    @Test
+    fun theManifestHasNothingUnaccountedFor() {
+        val manifest = File("src/main/AndroidManifest.xml").readText()
+        val declared = Regex("<uses-permission\\s+android:name=\"([^\"]+)\"\\s*/>").findAll(manifest)
+            .map { it.groupValues[1] }.toSet() // leaves out ones with a maxSdkVersion
+        assertEquals(neverAsked + Access.values().flatMap { it.permissions }, declared)
     }
 }
