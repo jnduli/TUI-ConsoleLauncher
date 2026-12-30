@@ -34,6 +34,7 @@ import ohi.andre.consolelauncher.managers.TerminalManager
 import ohi.andre.consolelauncher.managers.TimeManager
 import ohi.andre.consolelauncher.managers.TuiLocationManager
 import ohi.andre.consolelauncher.managers.notifications.KeeperService
+import ohi.andre.consolelauncher.managers.notifications.NotificationInputReceiver
 import ohi.andre.consolelauncher.managers.notifications.NotificationManager
 import ohi.andre.consolelauncher.managers.notifications.NotificationMonitorService
 import ohi.andre.consolelauncher.managers.launchable.WebTabs
@@ -47,7 +48,6 @@ import ohi.andre.consolelauncher.tuils.Assist
 import ohi.andre.consolelauncher.tuils.CustomExceptionHandler
 import ohi.andre.consolelauncher.tuils.LongClickableSpan
 import ohi.andre.consolelauncher.tuils.PrivateIOReceiver
-import ohi.andre.consolelauncher.tuils.PublicIOReceiver
 import ohi.andre.consolelauncher.tuils.SimpleMutableEntry
 import ohi.andre.consolelauncher.tuils.Tuils
 import ohi.andre.consolelauncher.tuils.SystemUtils
@@ -69,7 +69,7 @@ class LauncherActivity : AppCompatActivity(), Reloadable {
     val accessRequester: AccessRequester = ActivityAccessRequester(this)
 
     private var privateIOReceiver: PrivateIOReceiver? = null
-    private var publicIOReceiver: PublicIOReceiver? = null
+    private var notificationInputReceiver: NotificationInputReceiver? = null
 
     private var openKeyboardOnStart = false
     private var canApplyTheme = false
@@ -261,12 +261,7 @@ class LauncherActivity : AppCompatActivity(), Reloadable {
         LocalBroadcastManager.getInstance(applicationContext)
             .registerReceiver(ioReceiver, filter)
 
-        val filter1 = IntentFilter()
-        filter1.addAction(PublicIOReceiver.ACTION_CMD)
-        filter1.addAction(PublicIOReceiver.ACTION_OUTPUT)
-
-        publicIOReceiver = PublicIOReceiver()
-        getApplicationContext().registerReceiver(publicIOReceiver, filter1)
+        notificationInputReceiver = NotificationInputReceiver.register(applicationContext)
     }
 
     private fun applySystemBarColors() {
@@ -409,7 +404,7 @@ class LauncherActivity : AppCompatActivity(), Reloadable {
             privateIOReceiver?.let {
                 LocalBroadcastManager.getInstance(applicationContext).unregisterReceiver(it)
             }
-            applicationContext.unregisterReceiver(publicIOReceiver)
+            applicationContext.unregisterReceiver(notificationInputReceiver)
         } catch (e: Exception) {
             LogTuils.log(e)
         }
@@ -686,7 +681,8 @@ class LauncherActivity : AppCompatActivity(), Reloadable {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
 
-        val cmd = intent.getStringExtra(PrivateIOReceiver.TEXT)
+        // Any app can start the launcher, so only commands from our own notification are run.
+        val cmd = NotificationInputReceiver.commandFrom(intent)
         if (cmd != null) {
             val i = Intent(MainManager.ACTION_EXEC)
             i.putExtra(MainManager.CMD_COUNT, MainManager.commandCount)

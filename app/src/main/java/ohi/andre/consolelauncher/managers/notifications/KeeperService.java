@@ -20,7 +20,6 @@ import ohi.andre.consolelauncher.managers.xml.XMLPrefsManager;
 import ohi.andre.consolelauncher.managers.xml.options.Behavior;
 import ohi.andre.consolelauncher.managers.xml.options.Ui;
 import ohi.andre.consolelauncher.tuils.PrivateIOReceiver;
-import ohi.andre.consolelauncher.tuils.PublicIOReceiver;
 import ohi.andre.consolelauncher.tuils.Tuils;
 
 import ohi.andre.consolelauncher.tuils.StringTuils;
@@ -149,29 +148,18 @@ public class KeeperService extends Service {
 
         PendingIntent pendingIntent;
         if(showHome) {
-            Intent startMain = new Intent(Intent.ACTION_MAIN);
-            startMain.addCategory(Intent.CATEGORY_HOME);
-            startMain.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-
-            if(clickCmd != null && clickCmd.length() > 0) {
-                startMain.putExtra(PrivateIOReceiver.TEXT, clickCmd);
-            }
-
             pendingIntent = PendingIntent.getActivity(
                     c,
                     0,
-                    startMain,
-                    PendingIntent.FLAG_CANCEL_CURRENT
+                    NotificationInputReceiver.homeIntent(clickCmd),
+                    PendingIntent.FLAG_CANCEL_CURRENT | PendingIntent.FLAG_IMMUTABLE
             );
         } else if(clickCmd != null && clickCmd.length() > 0) {
-            Intent cmdIntent = new Intent(PublicIOReceiver.ACTION_CMD);
-            cmdIntent.putExtra(PrivateIOReceiver.TEXT, clickCmd);
-
             pendingIntent = PendingIntent.getBroadcast(
                     c,
                     0,
-                    cmdIntent,
-                    0
+                    NotificationInputReceiver.commandIntent(c, clickCmd),
+                    PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
             );
         } else {
             pendingIntent = null;
@@ -223,7 +211,7 @@ public class KeeperService extends Service {
                     .setLabel(cmdLabel)
                     .build();
 
-            Intent i = new Intent(PublicIOReceiver.ACTION_CMD);
+            Intent i = NotificationInputReceiver.commandIntent(c, null);
 
             NotificationCompat.Action.Builder actionBuilder = new NotificationCompat.Action.Builder(
                     R.mipmap.ic_launcher,
