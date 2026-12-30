@@ -6,6 +6,7 @@ import android.os.Environment
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
+import ohi.andre.consolelauncher.R
 import ohi.andre.consolelauncher.access.Access
 import ohi.andre.consolelauncher.commands.main.raw.call
 import ohi.andre.consolelauncher.commands.main.raw.cntcts
@@ -113,5 +114,11 @@ class CommandAccessTest {
         val outside = File(Environment.getExternalStorageDirectory(), "photo.jpg").relativeTo(own.parentFile!!)
         // Starts in our folder, but ".." leaves it.
         assertEquals(setOf(Access.STORAGE), access("open ${own.parent}/$outside"))
+    }
+
+    @Test
+    fun aCommandWithoutItsOptionShowsHelp() {
+        val result = parser.parse("tui", ctx)!!.execResult(ctx)
+        assertEquals(CommandResult.Output(app.getString(R.string.help_tui)), result)
     }
 }

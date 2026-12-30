@@ -73,7 +73,7 @@ class Command {
         }
         val cmd = cmd
         if (cmd is ParamCommand && parseOutcome == ParseOutcome.InvalidParam && (mArgs[0] as? String).isNullOrEmpty()) {
-            cmd.onNoParam(info)?.let { return it }
+            return cmd.onNoParam(info)
         }
         return validationError(cmd, info) ?: cmd.execResult(info)
     }

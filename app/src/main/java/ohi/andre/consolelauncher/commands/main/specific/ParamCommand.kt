@@ -64,8 +64,8 @@ abstract class ParamCommand : CommandAbstraction {
         return pack.context.getString(helpRes())
     }
 
-    /** What the command does without any param. Null means that's an error. */
-    open fun onNoParam(pack: CommandContext): CommandResult? = null
+    /** What the command does without any param. */
+    open fun onNoParam(pack: CommandContext): CommandResult = CommandResult.Output(pack.context.getString(helpRes()))
 
     abstract fun params(): Array<String>
     protected abstract fun paramForString(pack: CommandContext, param: String): Param?
