@@ -1,42 +1,32 @@
 package ohi.andre.consolelauncher.commands.main.raw
 
-import android.Manifest
-import android.app.Activity
-import android.content.ActivityNotFoundException
 import android.content.ContentUris
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.provider.ContactsContract
-import androidx.core.app.ActivityCompat
-import androidx.core.content.ContextCompat
-import ohi.andre.consolelauncher.LauncherActivity
 import ohi.andre.consolelauncher.R
+import ohi.andre.consolelauncher.access.Access
+import ohi.andre.consolelauncher.cli.ActivityStarter
 import ohi.andre.consolelauncher.commands.CommandAbstraction
 import ohi.andre.consolelauncher.commands.CommandContext
+import ohi.andre.consolelauncher.commands.CommandResult
 import ohi.andre.consolelauncher.tuils.LogTuils
 
 class wacall : CommandAbstraction {
 
-    override fun exec(pack: CommandContext): String? {
-        val context = pack.context
+    override fun exec(pack: CommandContext): String? = CommandResult.toLegacyString(execResult(pack))
 
-        if (ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) {
-            LogTuils.log("wacall: READ_CONTACTS not granted, requesting permission")
-            ActivityCompat.requestPermissions(
-                context as Activity,
-                arrayOf(Manifest.permission.READ_CONTACTS),
-                LauncherActivity.COMMAND_REQUEST_PERMISSION
-            )
-            return context.getString(R.string.output_waitingpermission)
-        }
+    override fun execResult(pack: CommandContext): CommandResult {
+        val context = pack.context
 
         val number = pack.getString()
         val sanitized = sanitizeNumber(number)
-        if (sanitized.isEmpty()) return context.getString(R.string.invalid_number)
+        if (sanitized.isEmpty()) return CommandResult.Error(context.getString(R.string.invalid_number))
 
-        val contactId = findContactId(context, number)
+        // A typed number works without contacts. With them, we can call directly instead of opening a chat.
+        val contactId = if (Access.CONTACTS.isGranted(context)) findContactId(context, number) else null
         val callRow = contactId?.let { findWhatsAppCallRow(context, it) }
 
         val intent = if (callRow != null) {
@@ -52,16 +42,9 @@ class wacall : CommandAbstraction {
             Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/$sanitized"))
         }
 
-        return try {
-            context.startActivity(intent)
-            context.getString(R.string.calling) + " " + number
-        } catch (e: ActivityNotFoundException) {
-            LogTuils.log("wacall: no app found to handle intent", e)
-            context.getString(R.string.output_nopermissions)
-        } catch (e: SecurityException) {
-            LogTuils.log("wacall: security exception launching intent", e)
-            context.getString(R.string.output_nopermissions)
-        }
+        val result = ActivityStarter.start(context, intent, "wacall")
+        if (result is CommandResult.Error) return result
+        return CommandResult.Output(context.getString(R.string.calling) + " " + number)
     }
 
     override fun helpRes(): Int = R.string.help_wacall

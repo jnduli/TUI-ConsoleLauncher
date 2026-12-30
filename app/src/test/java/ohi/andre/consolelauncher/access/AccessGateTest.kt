@@ -17,8 +17,8 @@ import org.robolectric.annotation.Config
 class AccessGateTest {
     private val app: Application = RuntimeEnvironment.getApplication()
     private val requester = FakeAccessRequester(app)
-    private val loaded = mutableListOf<Set<Access>>()
-    private val gate = AccessGate(app, requester) { granted, done -> loaded += granted; done() }
+    private var loads = 0
+    private val gate = AccessGate(app, requester) { done -> loads++; done() }
 
     private val printed = mutableListOf<CommandResult>()
     private var reruns = 0
@@ -36,25 +36,25 @@ class AccessGateTest {
 
     @Test
     fun grantingLoadsDataThenRerunsOnce() {
-        assertFalse(run(Access.CALL, Access.CONTACTS))
-        requester.grant(Access.CALL, Access.CONTACTS)
+        assertFalse(run(Access.CALL, Access.CONTACT_NAMES))
+        requester.grant(Access.CALL, Access.CONTACT_NAMES)
 
-        assertEquals(listOf(setOf(Access.CALL, Access.CONTACTS)), loaded)
+        assertEquals(1, loads)
         assertEquals(1, reruns)
         assertTrue(printed.isEmpty())
-        assertTrue(run(Access.CALL, Access.CONTACTS))
+        assertTrue(run(Access.CALL, Access.CONTACT_NAMES))
     }
 
     @Test
     fun onlyMissingAccessIsRequested() {
         shadowOf(app).grantPermissions(*Access.CALL.permissions.toTypedArray())
-        run(Access.CALL, Access.CONTACTS)
-        assertEquals(listOf(setOf(Access.CONTACTS)), requester.requests)
+        run(Access.CALL, Access.CONTACT_NAMES)
+        assertEquals(listOf(setOf(Access.CONTACT_NAMES)), requester.requests)
     }
 
     @Test
     fun denyingOrDismissingPrintsWhatStillWorksAndDoesNotRerun() {
-        run(Access.CALL, Access.CONTACTS)
+        run(Access.CALL, Access.CONTACT_NAMES)
         requester.grant(Access.CALL)
 
         assertEquals("call mom needs contacts to look up names. Numbers still work.", output().text)
@@ -65,17 +65,17 @@ class AccessGateTest {
     @Test
     fun afterADenialTheReasonComesFirstAndTappingItAsks() {
         requester.explain = true
-        run(Access.CONTACTS)
+        run(Access.CONTACT_NAMES)
         assertTrue(requester.requests.isEmpty())
         assertEquals("call mom", output().action)
 
-        run(Access.CONTACTS)
+        run(Access.CONTACT_NAMES)
         assertEquals(1, requester.requests.size)
     }
 
     @Test
     fun aRerunNeverAsksAgain() {
-        assertFalse(run(Access.CONTACTS, isRerun = true))
+        assertFalse(run(Access.CONTACT_NAMES, isRerun = true))
         assertTrue(requester.requests.isEmpty())
         assertTrue(printed.single() is CommandResult.Error)
     }
@@ -92,7 +92,7 @@ class AccessGateTest {
     @Test
     fun secondRequestWhileOneIsOpenIsNotStacked() {
         run(Access.CALL)
-        run(Access.CONTACTS, line = "wacall mom")
+        run(Access.CONTACT_NAMES, line = "wacall mom")
         assertEquals(1, requester.requests.size)
         assertEquals(1, printed.size)
     }

@@ -42,7 +42,11 @@ class Command {
     fun access(): Set<Access> {
         val declared = cmd.access() + (param()?.access() ?: emptySet())
         return when (val outcome = parseOutcome) {
-            is ParseOutcome.NeedsAccess -> declared + outcome.access
+            is ParseOutcome.NeedsAccess -> {
+                // Don't give a second reason for a permission the command needs anyway.
+                val covered = declared.any { it.permissions.containsAll(outcome.access.permissions) }
+                if (covered) declared else declared + outcome.access
+            }
             ParseOutcome.Ok -> if (hasEnoughArgs()) declared else emptySet()
             else -> emptySet()
         }

@@ -1,17 +1,20 @@
 package ohi.andre.consolelauncher.commands
 
+import android.app.Activity
 import android.app.Application
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
 import ohi.andre.consolelauncher.access.Access
 import ohi.andre.consolelauncher.commands.main.raw.call
+import ohi.andre.consolelauncher.commands.main.raw.cntcts
 import ohi.andre.consolelauncher.commands.main.raw.tui
 import ohi.andre.consolelauncher.commands.main.raw.wacall
 import ohi.andre.consolelauncher.managers.ContactManager
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
@@ -21,8 +24,8 @@ import org.robolectric.annotation.Config
 @Config(sdk = [33])
 class CommandAccessTest {
     private val app: Application = RuntimeEnvironment.getApplication()
-    private val ctx = CommandContext(app, CommandGroup(listOf(call(), wacall(), tui())))
     private val contacts = mockk<ContactManager> { every { findNumber("mom") } returns "5551234" }
+    private val ctx = CommandContext(app, CommandGroup(listOf(call(), wacall(), tui(), cntcts(contacts))))
     private val parser = CommandParser(mockk(relaxed = true), contacts)
 
     private fun access(line: String) = parser.parse(line, ctx)!!.access()
@@ -35,7 +38,7 @@ class CommandAccessTest {
 
     @Test
     fun aNameNeedsContactsAndIsNotLookedUpWithoutThem() {
-        assertEquals(setOf(Access.CALL, Access.CONTACTS), access("call mom"))
+        assertEquals(setOf(Access.CALL, Access.CONTACT_NAMES), access("call mom"))
         verify(exactly = 0) { contacts.findNumber(any()) }
     }
 
@@ -58,5 +61,22 @@ class CommandAccessTest {
     fun paramsDeclareTheirOwnAccess() {
         assertEquals(setOf(Access.UNINSTALL), access("tui -rm"))
         assertEquals(emptySet<Access>(), access("tui -about"))
+    }
+
+    @Test
+    fun cntctsAsksOnlyForWhatEachParamNeeds() {
+        assertEquals(setOf(Access.CONTACTS), access("cntcts -ls"))
+        assertEquals(setOf(Access.CONTACTS_EDIT), access("cntcts -rm mom"))
+        assertEquals(setOf(Access.CONTACTS), access("cntcts -l 5551234"))
+        assertEquals(emptySet<Access>(), access("cntcts -add"))
+    }
+
+    @Test
+    fun wacallWithANumberDoesNotTouchContacts() {
+        val activity = Robolectric.buildActivity(Activity::class.java).get()
+        val ctx = CommandContext(activity, CommandGroup(listOf(wacall())))
+        val command = parser.parse("wacall 5551234", ctx)!!
+        assertEquals(CommandResult.Output("Calling: 5551234"), command.execResult(ctx))
+        assertEquals("https://wa.me/5551234", shadowOf(activity).nextStartedActivity.dataString)
     }
 }

@@ -13,12 +13,12 @@ import java.util.concurrent.atomic.AtomicReference
  * Decides whether a command may run, and asks for the access it's missing. This is the only place
  * that prompts.
  *
- * @param afterGrant loads whatever depends on the new access (such as contacts), then calls `done`.
+ * @param afterGrant loads whatever depends on access (such as contacts), then calls `done`.
  */
 class AccessGate(
     private val context: Context,
     private val requester: AccessRequester,
-    private val afterGrant: (granted: Set<Access>, done: () -> Unit) -> Unit,
+    private val afterGrant: (done: () -> Unit) -> Unit,
 ) {
     /** The last line we printed a reason for. Running it again, or tapping `[grant]`, means "ask". */
     @Volatile
@@ -61,7 +61,7 @@ class AccessGate(
         explainedLine = null
         val asked = requester.request(missing) {
             val denied = missing(missing)
-            if (denied.isEmpty()) afterGrant(missing, rerun)
+            if (denied.isEmpty()) afterGrant(rerun)
             else print(CommandResult.Output(describe(line, denied)))
         }
         if (!asked) print(CommandResult.Output(context.getString(R.string.output_waitingpermission)))

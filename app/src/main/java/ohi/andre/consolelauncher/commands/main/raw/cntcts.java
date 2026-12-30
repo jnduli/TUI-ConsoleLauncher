@@ -1,19 +1,15 @@
 package ohi.andre.consolelauncher.commands.main.raw;
 
-import android.Manifest;
-import android.app.Activity;
 import android.content.Intent;
-import android.content.pm.PackageManager;
 import android.provider.ContactsContract;
 import android.text.TextUtils;
 
-import androidx.core.app.ActivityCompat;
-import androidx.core.content.ContextCompat;
-
+import java.util.Collections;
 import java.util.List;
+import java.util.Set;
 
-import ohi.andre.consolelauncher.LauncherActivity;
 import ohi.andre.consolelauncher.R;
+import ohi.andre.consolelauncher.access.Access;
 import ohi.andre.consolelauncher.commands.CommandAbstraction;
 import ohi.andre.consolelauncher.commands.CommandContext;
 import ohi.andre.consolelauncher.commands.main.specific.ParamCommand;
@@ -61,6 +57,11 @@ public class cntcts extends ParamCommand {
 
     private final Param ls = new Param("ls") {
         @Override
+        public Set<Access> access() {
+            return Collections.singleton(Access.CONTACTS);
+        }
+
+        @Override
         public String exec(CommandContext pack) {
             List<String> list = contacts.listNamesAndNumbers();
             StringTuils.insertHeaders(list, false);
@@ -91,14 +92,13 @@ public class cntcts extends ParamCommand {
 
     private final Param rm = new Param("rm") {
         @Override
-        public String exec(CommandContext pack) {
-            if (ContextCompat.checkSelfPermission(pack.context, Manifest.permission.WRITE_CONTACTS) != PackageManager.PERMISSION_GRANTED) {
-                ActivityCompat.requestPermissions((Activity) pack.context, new String[]{Manifest.permission.WRITE_CONTACTS}, LauncherActivity.COMMAND_REQUEST_PERMISSION);
-                return pack.context.getString(R.string.output_waitingpermission);
-            }
+        public Set<Access> access() {
+            return Collections.singleton(Access.CONTACTS_EDIT);
+        }
 
-            contacts.delete(pack.getString());
-            return null;
+        @Override
+        public String exec(CommandContext pack) {
+            return contacts.delete(pack.getString()) ? null : pack.context.getString(R.string.output_numbernotfound);
         }
 
         @Override
@@ -113,6 +113,11 @@ public class cntcts extends ParamCommand {
     };
 
     private final Param edit = new Param("edit") {
+        @Override
+        public Set<Access> access() {
+            return Collections.singleton(Access.CONTACTS);
+        }
+
         @Override
         public String exec(CommandContext pack) {
             Intent editIntent = new Intent(Intent.ACTION_EDIT);
@@ -134,6 +139,11 @@ public class cntcts extends ParamCommand {
     };
 
     private final Param l = new Param("l") {
+        @Override
+        public Set<Access> access() {
+            return Collections.singleton(Access.CONTACTS);
+        }
+
         @Override
         public String exec(CommandContext pack) {
             ContactManager.Details about = contacts.about(pack.getString());
@@ -176,10 +186,6 @@ public class cntcts extends ParamCommand {
 
     @Override
     protected String doThings(CommandContext pack) {
-        if (ContextCompat.checkSelfPermission(pack.context, Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) {
-            ActivityCompat.requestPermissions((Activity) pack.context, new String[]{Manifest.permission.READ_CONTACTS}, LauncherActivity.COMMAND_REQUEST_PERMISSION);
-            return pack.context.getString(R.string.output_waitingpermission);
-        }
         if (contacts == null) {
             return pack.context.getString(R.string.output_error);
         }

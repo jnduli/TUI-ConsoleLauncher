@@ -25,7 +25,7 @@ class ActionDispatcherTest {
     private val ctx = CommandContext(app, CommandGroup(emptyList()))
 
     private val requester = FakeAccessRequester(app)
-    private val gate = AccessGate(app, requester) { _, done -> done() }
+    private val gate = AccessGate(app, requester) { done -> done() }
 
     /** Names of the actions that ran, in order. Actions run on background threads. */
     private val ran: MutableList<String> = Collections.synchronizedList(mutableListOf())

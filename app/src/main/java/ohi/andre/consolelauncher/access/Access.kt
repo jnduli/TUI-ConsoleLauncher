@@ -24,6 +24,14 @@ enum class Access(
     private val since: Int = Build.VERSION_CODES.BASE,
 ) {
     CONTACTS(Kind.RUNTIME, listOf(Manifest.permission.READ_CONTACTS), R.string.access_contacts),
+    CONTACTS_EDIT(
+        Kind.RUNTIME,
+        listOf(Manifest.permission.READ_CONTACTS, Manifest.permission.WRITE_CONTACTS),
+        R.string.access_contacts_edit,
+    ),
+
+    /** For arguments that take a name or a number, so the reason can say that numbers still work. */
+    CONTACT_NAMES(Kind.RUNTIME, listOf(Manifest.permission.READ_CONTACTS), R.string.access_contact_names),
     CALL(Kind.RUNTIME, listOf(Manifest.permission.CALL_PHONE), R.string.access_call),
     UNINSTALL(
         Kind.INSTALL,

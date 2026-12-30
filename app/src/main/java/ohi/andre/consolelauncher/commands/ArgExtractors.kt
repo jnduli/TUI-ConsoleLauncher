@@ -152,8 +152,8 @@ object ArgExtractors {
 
     /** A number as typed, or the number of the contact with that name, which needs contacts access. */
     fun contactNumber(input: String, contacts: ContactManager?, context: Context): ArgInfo {
-        if (!StringTuils.isPhoneNumber(input) && !Access.CONTACTS.isGranted(context)) {
-            return ArgInfo(null, input, false, 0, needs = Access.CONTACTS)
+        if (!StringTuils.isPhoneNumber(input) && !Access.CONTACT_NAMES.isGranted(context)) {
+            return ArgInfo(null, input, false, 0, needs = Access.CONTACT_NAMES)
         }
 
         val number = when {

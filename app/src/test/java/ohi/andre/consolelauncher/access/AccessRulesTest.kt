@@ -41,7 +41,7 @@ class AccessRulesTest {
 
     /** Remove files from this list as they move to [Access]; never add to it. */
     private val notMigratedYet = setOf(
-        "LauncherActivity.kt", "TuiLocationManager.java", "cntcts.java", "flash.java", "timer.java", "wacall.kt",
+        "LauncherActivity.kt", "TuiLocationManager.java", "flash.java", "timer.java",
     )
 
     @Test

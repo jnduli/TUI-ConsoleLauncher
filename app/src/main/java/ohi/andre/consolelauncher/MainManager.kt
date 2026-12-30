@@ -6,7 +6,6 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.os.Parcelable
 import androidx.localbroadcastmanager.content.LocalBroadcastManager
-import ohi.andre.consolelauncher.access.Access
 import ohi.andre.consolelauncher.access.AccessGate
 import ohi.andre.consolelauncher.cli.ActionDispatcher
 import ohi.andre.consolelauncher.cli.alias.AliasResolver
@@ -234,9 +233,9 @@ class MainManager constructor(private var mContext: LauncherActivity) {
 
         dispatcher = ActionDispatcher(
             mainPack,
-            AccessGate(mContext, mContext.accessRequester) { granted, done ->
+            AccessGate(mContext, mContext.accessRequester) { done ->
                 thread {
-                    if (Access.CONTACTS in granted) contactManager?.loadContacts()
+                    contactManager?.getContacts()
                     mContext.runOnUiThread(done)
                 }
             },
