@@ -37,7 +37,7 @@ import ohi.andre.consolelauncher.tuils.ViewTuils
 /**
  * The status rows at the top of the home screen. Long pressing a row opens a picker to change what
  * it shows, add a row below it, move it or remove it. Empty rows also open it on a
- * plain tap, since their hint invites one.
+ * plain tap, since their hint invites one. Taps on other rows go to [onTap].
  *
  * [sources] maps each live row type to its flow; flows are only collected for rows that are on
  * screen, so e.g. removing the weather row also stops location updates.
@@ -46,15 +46,16 @@ import ohi.andre.consolelauncher.tuils.ViewTuils
 fun StatusLabelsScreen(
     rows: List<StatusRowType>,
     onRowsChange: (List<StatusRowType>) -> Unit,
+    onTap: (StatusRowType) -> Unit,
     sources: Map<StatusRowType, StateFlow<CharSequence>>,
     hintColor: Color,
 ) {
     var editing by remember { mutableStateOf<Int?>(null) }
     val haptics = LocalHapticFeedback.current
 
-    fun Modifier.editOnPress(index: Int, onTapToo: Boolean = false) = pointerInput(index, onTapToo) {
+    fun Modifier.editOnPress(index: Int, type: StatusRowType) = pointerInput(index, type) {
         detectTapGestures(
-            onTap = { if (onTapToo) editing = index },
+            onTap = { if (type == StatusRowType.EMPTY) editing = index else onTap(type) },
             onLongPress = {
                 haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                 editing = index
@@ -64,14 +65,14 @@ fun StatusLabelsScreen(
 
     Column(modifier = Modifier.fillMaxWidth()) {
         rows.forEachIndexed { index, type ->
-            val modifier = Modifier.fillMaxWidth().editOnPress(index, onTapToo = type == StatusRowType.EMPTY)
+            val modifier = Modifier.fillMaxWidth().editOnPress(index, type)
             StatusRowText(type, sources, hintColor, modifier)
         }
         if (rows.isEmpty()) {
             Text(
                 text = "(long press to add a row)",
                 color = hintColor.copy(alpha = 0.5f),
-                modifier = Modifier.fillMaxWidth().editOnPress(0),
+                modifier = Modifier.fillMaxWidth().editOnPress(0, StatusRowType.EMPTY),
             )
         }
     }

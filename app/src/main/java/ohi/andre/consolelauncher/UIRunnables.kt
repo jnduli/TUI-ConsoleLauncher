@@ -10,8 +10,6 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.graphics.Color
 import android.location.Location
-import android.location.LocationListener
-import android.location.LocationManager
 import android.net.ConnectivityManager
 import android.net.ConnectivityManager.NetworkCallback
 import android.net.Network
@@ -28,26 +26,35 @@ import android.text.style.ForegroundColorSpan
 import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.mapLatest
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
 import ohi.andre.consolelauncher.UIManager.Companion.NEXT_UNLOCK_CYCLE_RESTART
 import ohi.andre.consolelauncher.UIManager.Companion.UNLOCK_KEY
-import ohi.andre.consolelauncher.managers.TerminalManager
+import ohi.andre.consolelauncher.access.Access
+import ohi.andre.consolelauncher.managers.DeviceLocation
 import ohi.andre.consolelauncher.managers.WeatherRepository
+import ohi.andre.consolelauncher.managers.WeatherResponse
 import ohi.andre.consolelauncher.managers.formatWeather
 import ohi.andre.consolelauncher.managers.weatherURL
 import ohi.andre.consolelauncher.managers.xml.XMLPrefsManager
 import ohi.andre.consolelauncher.managers.xml.options.Behavior
 import ohi.andre.consolelauncher.managers.xml.options.Theme
 import ohi.andre.consolelauncher.tuils.Tuils
-import ohi.andre.consolelauncher.tuils.OutputTuils
 
 import ohi.andre.consolelauncher.utils.ByteFormatter
 import java.io.File
@@ -55,6 +62,7 @@ import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
+import kotlin.coroutines.resume
 import kotlin.text.toInt
 import androidx.core.content.edit
 
@@ -280,60 +288,47 @@ class BatteryViewModel(application: Application) : AndroidViewModel(application)
     )
 }
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class WeatherViewModel(application: Application): AndroidViewModel(application) {
-    val key = XMLPrefsManager.get(Behavior.weather_key)
-    val fg_color = XMLPrefsManager.getColor(Theme.weather_color)
-    val weatherRepository = WeatherRepository()
+    private val key = XMLPrefsManager.get(Behavior.weather_key)
+    private val fgColor = XMLPrefsManager.getColor(Theme.weather_color)
+    private val repository = WeatherRepository()
+    private val deviceLocation = DeviceLocation(application)
 
-    private val locationManager = application.getSystemService(Context.LOCATION_SERVICE) as LocationManager
-    private var location: Location? = null
+    private val _hasLocation = MutableStateFlow(Access.LOCATION.isGranted(application))
+    val hasLocation: StateFlow<Boolean> = _hasLocation.asStateFlow()
 
-    val weather: StateFlow<CharSequence> = callbackFlow {
-        OutputTuils.sendOutput(application, "Found location", type = TerminalManager.CATEGORY_OUTPUT)
-        val listener = LocationListener { loc ->
-            location = loc
-            Log.e(TAG, "Found location: $loc")
-            OutputTuils.sendOutput(application, "Found location: $loc", type = TerminalManager.CATEGORY_OUTPUT)
-            val units = XMLPrefsManager.get(Behavior.weather_temperature_measure)
-            val url = weatherURL(key, loc.latitude, loc.longitude, units)
-            weatherRepository.fetchWeather(url) { weatherData ->
-                if (weatherData != null) {
-                    val format = XMLPrefsManager.get(Behavior.weather_format)
-                    trySend(colorString(formatWeather(format, weatherData, units), fg_color))
-                }
-            }
-        }
+    /** Android doesn't announce permission changes, so call this whenever T-UI resumes. */
+    fun refreshAccess() {
+        _hasLocation.value = Access.LOCATION.isGranted(getApplication())
+    }
 
-        try {
-            // 1. Immediately check for Last Known Location to skip the wait
-            val lastGps = locationManager.getLastKnownLocation(LocationManager.GPS_PROVIDER)
-            val lastNet = locationManager.getLastKnownLocation(LocationManager.NETWORK_PROVIDER)
-            val bestLastLocation = lastGps ?: lastNet
+    /** The weather where the phone is. Stays on "Loading..." without location access. */
+    val weather: StateFlow<CharSequence> = hasLocation
+        .flatMapLatest { granted -> if (granted) locations() else emptyFlow() }
+        .mapLatest { fetch(it) }
+        .filterNotNull()
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000),
+            initialValue = colorString("Loading...", fgColor)
+        )
 
-            if (bestLastLocation != null) {
-                listener.onLocationChanged(bestLastLocation)
-            }
+    private fun locations(): Flow<Location> {
+        val minTimeMs = XMLPrefsManager.getInt(Behavior.location_update_mintime) * 60_000L
+        val minDistanceM = XMLPrefsManager.getInt(Behavior.location_update_mindistance).toFloat()
+        // Start from the last known location to skip the wait.
+        return deviceLocation.updates(minTimeMs, minDistanceM).onStart { deviceLocation.lastKnown()?.let { emit(it) } }
+    }
 
-            // 2. Request updates from BOTH GPS and Network (Indoors vs Outdoors)
-            if (locationManager.isProviderEnabled(LocationManager.NETWORK_PROVIDER)) {
-                locationManager.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, 5000L, 10f, listener)
-            }
-            if (locationManager.isProviderEnabled(LocationManager.GPS_PROVIDER)) {
-                locationManager.requestLocationUpdates(LocationManager.GPS_PROVIDER, 5000L, 10f, listener)
-            }
-
-        } catch (e: SecurityException) {
-            trySend(colorString("Permission Denied", fg_color))
-            close(e)
-        } catch (e: Exception) {
-            close(e)
-        }
-        awaitClose { locationManager.removeUpdates(listener) }
-    }.stateIn(
-        scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(5000),
-        initialValue = colorString("Loading...", fg_color)
-    )
+    private suspend fun fetch(location: Location): CharSequence? {
+        val units = XMLPrefsManager.get(Behavior.weather_temperature_measure)
+        val url = weatherURL(key, location.latitude, location.longitude, units)
+        val data = suspendCancellableCoroutine<WeatherResponse?> { result ->
+            repository.fetchWeather(url) { result.resume(it) }
+        } ?: return null
+        return colorString(formatWeather(XMLPrefsManager.get(Behavior.weather_format), data, units), fgColor)
+    }
 }
 
 class UnlockTimeViewModel(application: Application) : AndroidViewModel(application) {

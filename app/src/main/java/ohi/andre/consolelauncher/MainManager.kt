@@ -26,7 +26,6 @@ import ohi.andre.consolelauncher.managers.HTMLExtractManager
 import ohi.andre.consolelauncher.managers.launchable.Launchable
 import ohi.andre.consolelauncher.managers.MessagesManager
 import ohi.andre.consolelauncher.managers.ThemeManager
-import ohi.andre.consolelauncher.managers.TuiLocationManager
 import ohi.andre.consolelauncher.managers.notifications.KeeperService
 import ohi.andre.consolelauncher.managers.xml.XMLPrefsManager
 import ohi.andre.consolelauncher.managers.xml.options.Behavior
@@ -62,6 +61,7 @@ See the License for the specific language governing permissions and
 limitations under the License.*/
 class MainManager constructor(private var mContext: LauncherActivity) {
     val mainPack: CommandContext
+    val accessGate: AccessGate
     private val dispatcher: ActionDispatcher
 
     val aliasManager: AliasManager
@@ -111,8 +111,6 @@ class MainManager constructor(private var mContext: LauncherActivity) {
 
     fun destroy() {
         appsManager.onDestroy()
-
-        TuiLocationManager.disposeStatic()
 
         messagesManager?.onDestroy()
 
@@ -231,14 +229,16 @@ class MainManager constructor(private var mContext: LauncherActivity) {
             if (XMLPrefsManager.getBoolean(Behavior.show_alias_content)) XMLPrefsManager.getColor(Theme.alias_content_color)
             else null
 
+        accessGate = AccessGate(mContext, mContext.accessRequester) { done ->
+            thread {
+                contactManager?.getContacts()
+                mContext.runOnUiThread(done)
+            }
+        }
+
         dispatcher = ActionDispatcher(
             mainPack,
-            AccessGate(mContext, mContext.accessRequester) { done ->
-                thread {
-                    contactManager?.getContacts()
-                    mContext.runOnUiThread(done)
-                }
-            },
+            accessGate,
         ) { reenter ->
             val builtins = TuiBuiltinResolver(mainPack, parser)
             // Order matters: the first resolver that claims the input wins, and the shell is the
@@ -254,7 +254,6 @@ class MainManager constructor(private var mContext: LauncherActivity) {
 
         val filter = IntentFilter()
         filter.addAction(ACTION_EXEC)
-        filter.addAction(location.ACTION_LOCATION_CMD_GOT)
 
         receiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {
@@ -282,15 +281,6 @@ class MainManager constructor(private var mContext: LauncherActivity) {
                     }
 
                     onCommand(cmd, p as? Launchable)
-                } else if (action == location.ACTION_LOCATION_CMD_GOT) {
-                    OutputTuils.sendOutput(
-                        context,
-                        "Lat: " + intent.getDoubleExtra(
-                            TuiLocationManager.LATITUDE,
-                            0.0
-                        ) + "; Long: " + intent.getDoubleExtra(TuiLocationManager.LONGITUDE, 0.0)
-                    )
-                    TuiLocationManager.instance(context).rm(location.ACTION_LOCATION_CMD_GOT)
                 }
             }
         }

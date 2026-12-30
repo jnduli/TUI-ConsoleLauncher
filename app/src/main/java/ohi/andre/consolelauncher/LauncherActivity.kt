@@ -32,7 +32,6 @@ import ohi.andre.consolelauncher.compose.StatusPanel
 import ohi.andre.consolelauncher.managers.RegexManager
 import ohi.andre.consolelauncher.managers.TerminalManager
 import ohi.andre.consolelauncher.managers.TimeManager
-import ohi.andre.consolelauncher.managers.TuiLocationManager
 import ohi.andre.consolelauncher.managers.notifications.KeeperService
 import ohi.andre.consolelauncher.managers.notifications.NotificationInputReceiver
 import ohi.andre.consolelauncher.managers.notifications.NotificationManager
@@ -65,6 +64,7 @@ import java.util.Queue
 class LauncherActivity : AppCompatActivity(), Reloadable {
     private var ui: UIManager? = null
     private var main: MainManager? = null
+    private var statusPanel: StatusPanel? = null
 
     val accessRequester: AccessRequester = ActivityAccessRequester(this)
 
@@ -193,12 +193,10 @@ class LauncherActivity : AppCompatActivity(), Reloadable {
         if (isFinishing()) {
             return
         }
-        // checkAndRequestStoragePermissions()
         finishOnCreate()
 
-        checkAndRequestPermissions(REQUIRED_LOCATION_PERMISSIONS, LOCATION_REQUEST_PERMISSION)
-
-        StatusPanel(this).load()
+        statusPanel = main?.let { StatusPanel(this, it.accessGate) }
+        statusPanel?.load()
     }
 
     private fun setOrientation() {
@@ -389,6 +387,11 @@ class LauncherActivity : AppCompatActivity(), Reloadable {
         )
     }
 
+    override fun onResume() {
+        super.onResume()
+        statusPanel?.refreshAccess()
+    }
+
     override fun onPause() {
         super.onPause()
 
@@ -544,11 +547,6 @@ class LauncherActivity : AppCompatActivity(), Reloadable {
 
     private fun onPermissionGranted(requestCode: Int) {
         when (requestCode) {
-            LOCATION_REQUEST_PERMISSION -> {
-                val i = Intent(TuiLocationManager.ACTION_GOT_PERMISSION)
-                i.putExtra(XMLPrefsManager.VALUE_ATTRIBUTE, PackageManager.PERMISSION_GRANTED)
-                LocalBroadcastManager.getInstance(this.getApplicationContext()).sendBroadcast(i)
-            }
             STORAGE_PERMISSION -> {
                 Log.d(TAG, "Storage permission granted, nothing more to do")
             }
@@ -576,22 +574,6 @@ class LauncherActivity : AppCompatActivity(), Reloadable {
                 } else {
                     val msg = "Storage permission was permanently denied. You need to go to app settings to grant it manually for this feature to work."
                     val limited_fn_msg = "Storage permission denied. Functionality limited."
-                    showSettingsDialog(msg, limited_fn_msg)
-                }
-            }
-            LOCATION_REQUEST_PERMISSION -> {
-                // TODO: jnduli
-
-                if (ActivityCompat.shouldShowRequestPermissionRationale(
-                        this,
-                        Manifest.permission.WRITE_EXTERNAL_STORAGE
-                    )
-                ) {
-                    val permission_rationale = "This app needs location permission to display location info in the UI. Please grant it."
-                    showPermissionRationaleDialog(permission_rationale, REQUIRED_STORAGE_PERMISSIONS, STORAGE_PERMISSION)
-                } else {
-                    val msg = "Location permission was permanently denied. You need to go to app settings to grant it manually for this feature to work."
-                    val limited_fn_msg = "Location permission denied. Functionality limited."
                     showSettingsDialog(msg, limited_fn_msg)
                 }
             }
@@ -681,15 +663,12 @@ class LauncherActivity : AppCompatActivity(), Reloadable {
 
         const val COMMAND_REQUEST_PERMISSION: Int = 10
         const val STORAGE_PERMISSION: Int = 11
-        const val LOCATION_REQUEST_PERMISSION: Int = 13
         const val CONNECTIVITY_PERMISSION: Int = 14
 
         val REQUIRED_CONNECTIVITY_PERMISSIONS = arrayOf(
             Manifest.permission.READ_PHONE_STATE,
             Manifest.permission.ACCESS_WIFI_STATE,
         )
-
-        val REQUIRED_LOCATION_PERMISSIONS = arrayOf(Manifest.permission.ACCESS_FINE_LOCATION)
 
     }
 }

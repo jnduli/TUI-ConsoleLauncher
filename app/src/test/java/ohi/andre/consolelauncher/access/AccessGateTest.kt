@@ -104,4 +104,15 @@ class AccessGateTest {
         assertTrue(requester.requests.isEmpty())
         assertTrue((printed.single() as CommandResult.Error).text.contains("REQUEST_DELETE_PACKAGES"))
     }
+
+    @Test
+    fun tappingAStatusRowAsksEvenAfterADenial() {
+        requester.explain = true
+        assertEquals("weather needs your location. Approximate is enough.\n[grant]", gate.prompt("weather", Access.LOCATION))
+
+        gate.request("weather", Access.LOCATION) { printed += it }
+        assertEquals(listOf(setOf(Access.LOCATION)), requester.requests)
+        requester.grant()
+        assertEquals("weather needs your location. Approximate is enough.", output().text)
+    }
 }

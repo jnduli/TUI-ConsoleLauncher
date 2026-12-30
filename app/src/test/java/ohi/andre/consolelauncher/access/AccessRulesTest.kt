@@ -1,9 +1,11 @@
 package ohi.andre.consolelauncher.access
 
+import android.Manifest
 import android.app.Application
 import android.content.pm.PackageManager
 import android.os.Build
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -39,9 +41,17 @@ class AccessRulesTest {
         }
     }
 
+    @Test
+    fun approximateLocationIsEnough() {
+        assertFalse(Access.LOCATION.isGranted(app))
+        shadowOf(app).grantPermissions(Manifest.permission.ACCESS_COARSE_LOCATION)
+        assertTrue(Access.LOCATION.isGranted(app))
+        assertFalse(Access.isPreciseLocationGranted(app))
+    }
+
     /** Remove files from this list as they move to [Access]; never add to it. */
     private val notMigratedYet = setOf(
-        "LauncherActivity.kt", "TuiLocationManager.java", "flash.java", "timer.java",
+        "LauncherActivity.kt", "flash.java", "timer.java",
     )
 
     @Test

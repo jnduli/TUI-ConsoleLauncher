@@ -15,6 +15,7 @@ import ohi.andre.consolelauncher.R
  * Android versions belong in this file and nowhere else.
  *
  * @param since the first SDK that has the permission. Older versions don't need it.
+ * @param anyIsEnough whether one of [permissions] is enough. They're still all requested.
  * @param reason completes "`<command>` needs ...", saying what it's for and what works without it.
  */
 enum class Access(
@@ -22,6 +23,7 @@ enum class Access(
     val permissions: List<String>,
     @StringRes val reason: Int,
     private val since: Int = Build.VERSION_CODES.BASE,
+    private val anyIsEnough: Boolean = false,
 ) {
     CONTACTS(Kind.RUNTIME, listOf(Manifest.permission.READ_CONTACTS), R.string.access_contacts),
     CONTACTS_EDIT(
@@ -33,6 +35,13 @@ enum class Access(
     /** For arguments that take a name or a number, so the reason can say that numbers still work. */
     CONTACT_NAMES(Kind.RUNTIME, listOf(Manifest.permission.READ_CONTACTS), R.string.access_contact_names),
     CALL(Kind.RUNTIME, listOf(Manifest.permission.CALL_PHONE), R.string.access_call),
+    LOCATION(
+        Kind.RUNTIME,
+        // Both, because phones without a network location provider only have GPS, which needs precise.
+        listOf(Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION),
+        R.string.access_location,
+        anyIsEnough = true,
+    ),
     UNINSTALL(
         Kind.INSTALL,
         listOf(Manifest.permission.REQUEST_DELETE_PACKAGES),
@@ -49,7 +58,18 @@ enum class Access(
     }
 
     /** Checks only, never prompts. Call it on every use: access can be revoked at any time. */
-    fun isGranted(context: Context): Boolean = Build.VERSION.SDK_INT < since || permissions.all {
-        ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED
+    fun isGranted(context: Context): Boolean = when {
+        Build.VERSION.SDK_INT < since -> true
+        anyIsEnough -> permissions.any { has(context, it) }
+        else -> permissions.all { has(context, it) }
+    }
+
+    companion object {
+        /** [LOCATION] can be granted as approximate only, which rules out GPS. */
+        fun isPreciseLocationGranted(context: Context): Boolean =
+            has(context, Manifest.permission.ACCESS_FINE_LOCATION)
+
+        private fun has(context: Context, permission: String): Boolean =
+            ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
     }
 }

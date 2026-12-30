@@ -57,6 +57,18 @@ class AccessGate(
         return false
     }
 
+    /**
+     * What to show in place of something that needs [access], such as a status row called [name].
+     * Tapping it should call [request].
+     */
+    fun prompt(name: String, access: Access): String =
+        context.getString(R.string.access_grant, describe(name, setOf(access)))
+
+    /** Asks for [access] after the user tapped a [prompt], which has already given the reason. */
+    fun request(name: String, access: Access, print: (CommandResult) -> Unit) {
+        if (!access.isGranted(context)) ask(name, setOf(access), print) {}
+    }
+
     private fun ask(line: String, missing: Set<Access>, print: (CommandResult) -> Unit, rerun: () -> Unit) {
         explainedLine = null
         val asked = requester.request(missing) {
