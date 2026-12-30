@@ -20,8 +20,8 @@ android {
         targetSdkVersion 28
         flavorDimensions "default"
 
-        versionName "v6.21-jnduli"
-        versionCode 210
+        versionName "v6.22-jnduli"
+        versionCode 211
     }
     buildTypes {
         release {
