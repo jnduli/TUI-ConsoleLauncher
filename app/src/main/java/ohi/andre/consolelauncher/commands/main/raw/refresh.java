@@ -23,7 +23,7 @@ public class refresh implements CommandAbstraction {
     public String exec(CommandContext pack) {
         appsManager.fill();
         aliasManager.reload();
-        if (contacts != null) contacts.refreshContacts(pack.context);
+        if (contacts != null) contacts.refreshContacts();
 
         return pack.res.getString(R.string.output_refresh);
     }

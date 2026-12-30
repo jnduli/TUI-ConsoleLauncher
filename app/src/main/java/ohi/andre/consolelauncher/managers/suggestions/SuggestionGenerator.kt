@@ -756,8 +756,9 @@ class SuggestionGenerator(
         afterLastSpace: String?,
         beforeLastSpace: String?
     ) {
-        val contactList = contacts?.getContacts()
-        if (contactList == null || contactList.size == 0) return
+        // A copy, because quickCompare removes the matches it finds.
+        val contactList = contacts?.getContacts().orEmpty().toMutableList()
+        if (contactList.isEmpty()) return
 
         if (afterLastSpace == null || afterLastSpace.length == 0) {
             for (contact in contactList) suggestions.add(

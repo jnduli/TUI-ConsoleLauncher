@@ -60,9 +60,7 @@ data class Suggestion(
             is SuggestionKind.Contact -> {
                 val c = kind.contact
 
-                if (c.numbers.size <= c.getSelectedNumber()) c.setSelectedNumber(0)
-
-                textBefore + Tuils.SPACE + c.numbers.get(c.getSelectedNumber())
+                textBefore + Tuils.SPACE + c.numbers[c.selectedNumber]
             }
 
             is SuggestionKind.Permanent -> text

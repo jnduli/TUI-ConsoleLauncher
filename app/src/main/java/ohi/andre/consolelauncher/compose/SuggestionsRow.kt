@@ -93,7 +93,7 @@ private fun SuggestionChip(manager: SuggestionsManager, suggestion: Suggestion) 
                     DropdownMenuItem(
                         text = { Text(number) },
                         onClick = {
-                            contact.setSelectedNumber(index)
+                            contact.selectedNumber = index
                             OutputTuils.sendInput(context, suggestion.resolvedText())
                             showContactMenu = false
                         },

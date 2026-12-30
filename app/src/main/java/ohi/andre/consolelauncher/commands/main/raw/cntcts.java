@@ -5,6 +5,7 @@ import android.app.Activity;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.provider.ContactsContract;
+import android.text.TextUtils;
 
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
@@ -135,13 +136,15 @@ public class cntcts extends ParamCommand {
     private final Param l = new Param("l") {
         @Override
         public String exec(CommandContext pack) {
-            String[] about = contacts.about(pack.getString());
+            ContactManager.Details about = contacts.about(pack.getString());
+            if (about == null) return pack.context.getString(R.string.output_numbernotfound);
+
             StringBuilder builder = new StringBuilder();
 
-            builder.append(about[ContactManager.NAME]).append(Tuils.NEWLINE);
-            builder.append("\t\t").append(about[ContactManager.NUMBERS].replaceAll(Tuils.NEWLINE, Tuils.NEWLINE + "\t\t")).append(Tuils.NEWLINE);
-            builder.append("ID: ").append(about[ContactManager.CONTACT_ID]).append(Tuils.NEWLINE);
-            builder.append("Contacted ").append(about[ContactManager.TIME_CONTACTED]).append(" time(s)").append(Tuils.NEWLINE);
+            builder.append(about.name).append(Tuils.NEWLINE);
+            builder.append("\t\t").append(TextUtils.join(Tuils.NEWLINE + "\t\t", about.numbers)).append(Tuils.NEWLINE);
+            builder.append("ID: ").append(about.id).append(Tuils.NEWLINE);
+            builder.append("Contacted ").append(about.timesContacted).append(" time(s)").append(Tuils.NEWLINE);
 
             return builder.toString();
         }

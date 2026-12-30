@@ -112,7 +112,6 @@ class MainManager constructor(private var mContext: LauncherActivity) {
 
     fun destroy() {
         appsManager.onDestroy()
-        contactManager?.destroy(mContext)
 
         TuiLocationManager.disposeStatic()
 

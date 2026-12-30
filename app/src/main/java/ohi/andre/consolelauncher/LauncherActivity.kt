@@ -485,26 +485,6 @@ class LauncherActivity : AppCompatActivity(), Reloadable {
         if (hasFocus) ui?.focusTerminal()
     }
 
-    /**
-    override fun onRequestPermissionsResult(
-        requestCode: Int,
-        permissions: Array<String>,
-        grantResults: IntArray
-    ) {
-        if (permissions.isNotEmpty() && permissions[0] == Manifest.permission.READ_CONTACTS && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
-            LocalBroadcastManager.getInstance(this.getApplicationContext())
-                .sendBroadcast(Intent(ContactManager.ACTION_REFRESH))
-        }
-
-        try {
-            when (requestCode) {
-
-            }
-        } catch (e: Exception) {
-        }
-    }
-    */
-
     private fun checkAndRequestStoragePermissions() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) {
             // Permissions are granted at install time for API < 23
