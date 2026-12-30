@@ -19,14 +19,6 @@ import java.net.URL
 object SystemUtils {
 
     @JvmStatic
-    fun hasNotificationAccess(context: Context): Boolean {
-        val flat = Settings.Secure.getString(context.contentResolver, "enabled_notification_listeners")
-        return flat.orEmpty().split(":").any { name ->
-            ComponentName.unflattenFromString(name)?.packageName == BuildConfig.APPLICATION_ID
-        }
-    }
-
-    @JvmStatic
     fun resetPreferredLauncherAndOpenChooser(context: Context) {
         val packageManager = context.packageManager
         val componentName = ComponentName(context, FakeLauncherActivity::class.java)

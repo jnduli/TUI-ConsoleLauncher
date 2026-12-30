@@ -3,6 +3,7 @@ package ohi.andre.consolelauncher.commands.main.raw;
 import android.content.Intent;
 
 import ohi.andre.consolelauncher.R;
+import ohi.andre.consolelauncher.access.Access;
 import ohi.andre.consolelauncher.commands.CommandAbstraction;
 import ohi.andre.consolelauncher.commands.CommandContext;
 import ohi.andre.consolelauncher.commands.main.specific.APICommand;
@@ -189,7 +190,7 @@ public class notifications extends ParamCommand implements APICommand {
             @Override
             public String exec(CommandContext pack) {
                 try {
-                    pack.context.startActivity(new Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS"));
+                    pack.context.startActivity(new Intent(Access.NOTIFICATIONS.getSettingsAction()));
                 } catch (Exception e) {
                     return pack.context.getString(R.string.activity_not_found);
                 }

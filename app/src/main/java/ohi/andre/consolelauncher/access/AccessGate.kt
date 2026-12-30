@@ -1,10 +1,14 @@
 package ohi.andre.consolelauncher.access
 
+import android.content.ActivityNotFoundException
 import android.content.Context
+import android.content.Intent
 import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions
+import androidx.annotation.StringRes
 import androidx.core.app.ActivityCompat
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import ohi.andre.consolelauncher.R
 import ohi.andre.consolelauncher.commands.CommandResult
 import java.util.concurrent.atomic.AtomicReference
@@ -46,13 +50,13 @@ class AccessGate(
                 val names = undeclared.flatMap { it.permissions }.joinToString()
                 print(CommandResult.Error(context.getString(R.string.access_undeclared, line, names)))
             }
-            isRerun -> print(CommandResult.Error(describe(missing.associateWith { line })))
-            !requester.canPrompt || (explainedLine != line && missing.any(requester::shouldExplain)) -> {
+            isRerun -> print(CommandResult.Error(denied(missing.associateWith { line })))
+            !requester.canPrompt || (explainedLine != line && missing.any(::needsReasonFirst)) -> {
                 explainedLine = line
                 val text = context.getString(R.string.access_grant, describe(missing.associateWith { line }))
                 print(CommandResult.Output(text, action = line))
             }
-            else -> ask(missing.associateWith { line }, print, rerun)
+            else -> ask(missing.associateWith { line }, print, R.string.access_see_permissions, rerun)
         }
         return false
     }
@@ -68,23 +72,49 @@ class AccessGate(
      * Asks for access after the user tapped something that offers it, such as a [prompt].
      *
      * @param needs what each access is for. Several are asked for together.
+     * @param line asks for the same thing, for when we can't ask right now.
+     * @param deniedHint where to go from here if the user says no.
      */
-    fun request(needs: Map<Access, String>, print: (CommandResult) -> Unit) {
+    fun request(
+        needs: Map<Access, String>,
+        line: String? = null,
+        @StringRes deniedHint: Int = R.string.access_see_permissions,
+        onGranted: () -> Unit = {},
+        print: (CommandResult) -> Unit,
+    ) {
         val missing = needs.filterKeys { !it.isGranted(context) }
-        if (missing.isNotEmpty()) ask(missing, print) {}
+        when {
+            missing.isEmpty() -> onGranted()
+            !requester.canPrompt -> {
+                print(CommandResult.Output(context.getString(R.string.access_grant, describe(missing)), action = line))
+            }
+            else -> ask(missing, print, deniedHint, onGranted)
+        }
     }
 
-    private fun ask(needs: Map<Access, String>, print: (CommandResult) -> Unit, rerun: () -> Unit) {
+    /** Special access always gets a reason first, since asking takes the user out of T-UI. */
+    private fun needsReasonFirst(access: Access): Boolean =
+        access.kind == Access.Kind.SPECIAL || requester.shouldExplain(access)
+
+    private fun ask(
+        needs: Map<Access, String>,
+        print: (CommandResult) -> Unit,
+        @StringRes deniedHint: Int,
+        onGranted: () -> Unit,
+    ) {
         explainedLine = null
         val asked = requester.request(needs.keys) {
-            val denied = needs.filterKeys { !it.isGranted(context) }
-            if (denied.isEmpty()) afterGrant(rerun)
-            else print(CommandResult.Output(describe(denied)))
+            val missing = needs.filterKeys { !it.isGranted(context) }
+            if (missing.isEmpty()) afterGrant(onGranted)
+            else print(CommandResult.Output(denied(missing, deniedHint)))
         }
         if (!asked) print(CommandResult.Output(context.getString(R.string.output_waitingpermission)))
     }
 
     private fun missing(access: Set<Access>): Set<Access> = access.filterNotTo(linkedSetOf()) { it.isGranted(context) }
+
+    private fun denied(needs: Map<Access, String>, @StringRes hint: Int = R.string.access_see_permissions): String =
+        context.getString(R.string.access_denied, describe(needs), context.getString(hint))
 
     private fun describe(needs: Map<Access, String>): String = needs.entries.joinToString("\n") { (access, name) ->
         context.getString(R.string.access_needed, name, context.getString(access.reason))
@@ -100,7 +130,7 @@ interface AccessRequester {
     fun shouldExplain(access: Access): Boolean
 
     /**
-     * Shows the system dialog, then calls [onAnswered] on the main thread, whatever the answer.
+     * Shows the system dialog, or the settings page for special access, then calls [onAnswered] on the main thread, whatever the answer.
      * Returns false without asking if another request is still open.
      */
     fun request(access: Set<Access>, onAnswered: () -> Unit): Boolean
@@ -112,7 +142,20 @@ class ActivityAccessRequester(private val activity: ComponentActivity) : AccessR
 
     // The result map isn't used: it's empty when the request is cancelled, so callers check again.
     private val launcher = activity.registerForActivityResult(RequestMultiplePermissions()) {
-        pending.getAndSet(null)?.invoke()
+        answer()
+    }
+
+    // The answer comes when T-UI is back on screen, not as an activity result: Android can deliver
+    // that as soon as the settings page opens.
+    private var inSettings = false
+
+    init {
+        activity.lifecycle.addObserver(LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME && inSettings) {
+                inSettings = false
+                answer()
+            }
+        })
     }
 
     override val canPrompt: Boolean
@@ -123,9 +166,27 @@ class ActivityAccessRequester(private val activity: ComponentActivity) : AccessR
 
     override fun request(access: Set<Access>, onAnswered: () -> Unit): Boolean {
         if (!pending.compareAndSet(null, onAnswered)) return false
+        val settingsAction = access.firstNotNullOfOrNull { it.settingsAction }
         val permissions = access.flatMap { it.permissions }.distinct().toTypedArray()
         // Commands can get here from a background thread, e.g. through an alias.
-        activity.runOnUiThread { launcher.launch(permissions) }
+        activity.runOnUiThread {
+            // Nothing needs both kinds. If something did, the dialog's permissions stay missing and say so.
+            if (settingsAction != null) openSettings(settingsAction) else launcher.launch(permissions)
+        }
         return true
+    }
+
+    private fun openSettings(action: String) {
+        try {
+            activity.startActivity(Intent(action))
+            inSettings = true
+        } catch (e: ActivityNotFoundException) {
+            // Some devices don't have the page. Answer now, or every later request would wait for this one.
+            answer()
+        }
+    }
+
+    private fun answer() {
+        pending.getAndSet(null)?.invoke()
     }
 }

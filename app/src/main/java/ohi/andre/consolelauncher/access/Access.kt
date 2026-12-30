@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
 import androidx.annotation.StringRes
+import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import ohi.andre.consolelauncher.R
 
@@ -16,6 +17,7 @@ import ohi.andre.consolelauncher.R
  *
  * @param since the first SDK that has the permission. Older versions don't need it.
  * @param anyIsEnough whether one of [permissions] is enough. They're still all requested.
+ * @param settingsAction opens the settings page where the user turns on [Kind.SPECIAL] access.
  * @param reason completes "`<command>` needs ...", saying what it's for and what works without it.
  */
 enum class Access(
@@ -24,6 +26,7 @@ enum class Access(
     @StringRes val reason: Int,
     private val since: Int = Build.VERSION_CODES.BASE,
     private val anyIsEnough: Boolean = false,
+    val settingsAction: String? = null,
 ) {
     CONTACTS(Kind.RUNTIME, listOf(Manifest.permission.READ_CONTACTS), R.string.access_contacts),
     CONTACTS_EDIT(
@@ -48,6 +51,12 @@ enum class Access(
         R.string.access_storage,
     ),
     PHONE_STATE(Kind.RUNTIME, listOf(Manifest.permission.READ_PHONE_STATE), R.string.access_phone_state),
+    NOTIFICATIONS(
+        Kind.SPECIAL,
+        permissions = emptyList(),
+        R.string.access_notifications,
+        settingsAction = "android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS",
+    ),
     UNINSTALL(
         Kind.INSTALL,
         listOf(Manifest.permission.REQUEST_DELETE_PACKAGES),
@@ -59,12 +68,16 @@ enum class Access(
         /** Requested from the user with a system dialog. */
         RUNTIME,
 
+        /** Turned on by the user in a settings page of its own. */
+        SPECIAL,
+
         /** Granted at install if it's in the manifest, so if it's missing that's our bug. */
         INSTALL,
     }
 
     /** Checks only, never prompts. Call it on every use: access can be revoked at any time. */
     fun isGranted(context: Context): Boolean = when {
+        this == NOTIFICATIONS -> context.packageName in NotificationManagerCompat.getEnabledListenerPackages(context)
         Build.VERSION.SDK_INT < since -> true
         anyIsEnough -> permissions.any { has(context, it) }
         else -> permissions.all { has(context, it) }

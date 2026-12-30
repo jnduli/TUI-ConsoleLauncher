@@ -57,7 +57,7 @@ class AccessGateTest {
         run(Access.CALL, Access.CONTACT_NAMES)
         requester.grant(Access.CALL)
 
-        assertEquals("call mom needs contacts to look up names. Numbers still work.", output().text)
+        assertEquals("call mom needs contacts to look up names. Numbers still work.\nSee: permissions", output().text)
         assertEquals(null, output().action)
         assertEquals(0, reruns)
     }
@@ -113,7 +113,7 @@ class AccessGateTest {
         gate.request(mapOf(Access.LOCATION to "weather")) { printed += it }
         assertEquals(listOf(setOf(Access.LOCATION)), requester.requests)
         requester.grant()
-        assertEquals("weather needs your location. Approximate is enough.", output().text)
+        assertEquals("weather needs your location. Approximate is enough.\nSee: permissions", output().text)
     }
 
     @Test
@@ -123,5 +123,23 @@ class AccessGateTest {
 
         requester.grant(Access.LOCATION)
         assertTrue(output().text.startsWith("mobile network type needs phone access."))
+    }
+
+    @Test
+    fun specialAccessGivesTheReasonBeforeLeavingForSettings() {
+        run(Access.NOTIFICATIONS, line = "reply -to maps hi")
+        assertTrue(requester.requests.isEmpty())
+        assertEquals("reply -to maps hi", output().action)
+
+        run(Access.NOTIFICATIONS, line = "reply -to maps hi")
+        assertEquals(listOf(setOf(Access.NOTIFICATIONS)), requester.requests)
+    }
+
+    @Test
+    fun offScreenRequestsOfferTheLineInsteadOfAsking() {
+        requester.canPrompt = false
+        gate.request(mapOf(Access.STORAGE to "storage"), line = "permissions -grant storage") { printed += it }
+        assertTrue(requester.requests.isEmpty())
+        assertEquals("permissions -grant storage", output().action)
     }
 }

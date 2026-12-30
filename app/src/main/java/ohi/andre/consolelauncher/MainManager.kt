@@ -176,6 +176,13 @@ class MainManager constructor(private var mContext: LauncherActivity) {
         val shellHolder = ShellHolder(mContext)
         interactive = shellHolder.build()
 
+        accessGate = AccessGate(mContext, mContext.accessRequester) { done ->
+            thread {
+                contactManager?.getContacts()
+                mContext.runOnUiThread(done)
+            }
+        }
+
         // Explicit registration (instead of classpath scanning) so each command can declare
         // constructor dependencies rather than pulling every manager out of a shared object.
         val group = CommandGroup(
@@ -200,6 +207,7 @@ class MainManager constructor(private var mContext: LauncherActivity) {
                 location(),
                 notifications(),
                 open(),
+                permissions(accessGate),
                 rate(),
                 refresh(aliasManager, appsManager, contactManager),
                 regex(),
@@ -228,13 +236,6 @@ class MainManager constructor(private var mContext: LauncherActivity) {
         val aliasEchoColor =
             if (XMLPrefsManager.getBoolean(Behavior.show_alias_content)) XMLPrefsManager.getColor(Theme.alias_content_color)
             else null
-
-        accessGate = AccessGate(mContext, mContext.accessRequester) { done ->
-            thread {
-                contactManager?.getContacts()
-                mContext.runOnUiThread(done)
-            }
-        }
 
         dispatcher = ActionDispatcher(
             mainPack,

@@ -5,7 +5,11 @@ import android.os.Build;
 
 import androidx.localbroadcastmanager.content.LocalBroadcastManager;
 
+import java.util.Collections;
+import java.util.Set;
+
 import ohi.andre.consolelauncher.R;
+import ohi.andre.consolelauncher.access.Access;
 import ohi.andre.consolelauncher.commands.CommandAbstraction;
 import ohi.andre.consolelauncher.commands.CommandContext;
 import ohi.andre.consolelauncher.commands.main.specific.APICommand;
@@ -25,6 +29,11 @@ public class reply extends ParamCommand implements APICommand {
     private enum Param implements ohi.andre.consolelauncher.commands.main.Param {
 
         to {
+            @Override
+            public Set<Access> access() {
+                return Collections.singleton(Access.NOTIFICATIONS);
+            }
+
             @Override
             public int[] args() {
                 return new int[] {CommandAbstraction.BOUND_REPLY_APP, CommandAbstraction.PLAIN_TEXT};
@@ -55,6 +64,11 @@ public class reply extends ParamCommand implements APICommand {
             }
         },
         check {
+            @Override
+            public Set<Access> access() {
+                return Collections.singleton(Access.NOTIFICATIONS);
+            }
+
             @Override
             public int[] args() {
                 return new int[] {CommandAbstraction.BOUND_REPLY_APP};

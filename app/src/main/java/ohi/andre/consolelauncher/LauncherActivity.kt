@@ -16,11 +16,12 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.Window
 import android.view.WindowManager
-import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.localbroadcastmanager.content.LocalBroadcastManager
+import ohi.andre.consolelauncher.access.Access
 import ohi.andre.consolelauncher.access.AccessRequester
 import ohi.andre.consolelauncher.access.ActivityAccessRequester
+import ohi.andre.consolelauncher.commands.main.raw.permissions
 import ohi.andre.consolelauncher.compose.StatusPanel
 import ohi.andre.consolelauncher.managers.RegexManager
 import ohi.andre.consolelauncher.managers.TerminalManager
@@ -42,7 +43,6 @@ import ohi.andre.consolelauncher.tuils.LongClickableSpan
 import ohi.andre.consolelauncher.tuils.PrivateIOReceiver
 import ohi.andre.consolelauncher.tuils.SimpleMutableEntry
 import ohi.andre.consolelauncher.tuils.Tuils
-import ohi.andre.consolelauncher.tuils.SystemUtils
 import ohi.andre.consolelauncher.tuils.LogTuils
 import ohi.andre.consolelauncher.tuils.OutputTuils
 import ohi.andre.consolelauncher.tuils.ViewTuils
@@ -296,7 +296,7 @@ class LauncherActivity : AppCompatActivity(), Reloadable {
         }
     }
 
-    /** Enables the notification listener, asks for notification access if needed, and starts the services. */
+    /** Enables the notification listener, offers to turn on access if needed, and starts the services. */
     private fun startNotificationServices() {
         val notificationComponent = ComponentName(this, NotificationService::class.java)
         getPackageManager().setComponentEnabledSetting(
@@ -305,14 +305,10 @@ class LauncherActivity : AppCompatActivity(), Reloadable {
             PackageManager.DONT_KILL_APP
         )
 
-        if (!SystemUtils.hasNotificationAccess(this)) {
-            val i = Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS")
-            if (i.resolveActivity(getPackageManager()) == null) {
-                Toast.makeText(this, R.string.no_notification_access, Toast.LENGTH_LONG)
-                    .show()
-            } else {
-                startActivity(i)
-            }
+        if (!Access.NOTIFICATIONS.isGranted(this)) {
+            // The user turned notifications on, so say why there are none, but let them choose when to leave T-UI.
+            val reason = getString(R.string.access_needed, "show_notifications", getString(Access.NOTIFICATIONS.reason))
+            OutputTuils.sendOutput(this, getString(R.string.access_grant, reason), action = permissions.Entry.NOTIFICATIONS.grantLine)
         }
 
         startService(Intent(this, NotificationMonitorService::class.java))

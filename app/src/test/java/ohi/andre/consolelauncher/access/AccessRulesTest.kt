@@ -4,6 +4,8 @@ import android.Manifest
 import android.app.Application
 import android.content.pm.PackageManager
 import android.os.Build
+import android.provider.Settings
+import ohi.andre.consolelauncher.commands.main.raw.permissions
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -56,5 +58,22 @@ class AccessRulesTest {
             .filter { file -> file.readText().let { "requestPermissions(" in it || "checkSelfPermission(" in it } }
             .map { it.name }.toSet()
         assertEquals(emptySet<String>(), offenders)
+    }
+
+    @Test
+    fun thePermissionsCommandCoversEverythingTheUserCanGrant() {
+        // The two left out are asked for together with, or in place of, CONTACTS.
+        val grantable = Access.values().filter { it.kind != Access.Kind.INSTALL }.toSet()
+        assertEquals(
+            grantable - Access.CONTACTS_EDIT - Access.CONTACT_NAMES,
+            permissions.Entry.values().map { it.access }.toSet(),
+        )
+    }
+
+    @Test
+    fun notificationAccessFollowsTheSystemSetting() {
+        assertFalse(Access.NOTIFICATIONS.isGranted(app))
+        Settings.Secure.putString(app.contentResolver, "enabled_notification_listeners", "${app.packageName}/.Listener")
+        assertTrue(Access.NOTIFICATIONS.isGranted(app))
     }
 }
