@@ -50,7 +50,6 @@
     <string name="invalid_regex">Invalid regex:</string>
 
     <!-- theme -->
-    <string name="theme_not_found">Theme not found</string>
     <string name="theme_invalid">Invalid theme</string>
     <string name="theme_old_not_found">You don\'t have an old theme</string>
     <string name="theme_reverted">Reverted to the previous theme</string>
@@ -288,11 +287,9 @@
         \n-use [shortcutID OR shortcut index] [optional: appName] -> use the specified shortcut
         \n-cp [index] [appName] -> copy to clipboard the nth shortcut of the selected app (first: 0)</string>
     <string name="help_status">Get info about battery charge, wifi status and mobile data</string>
-    <string name="help_theme">-apply [name] -> apply the selected theme (case sensitive). require internet connection. may take some seconds
-        \n-old -> re-apply the theme that was replaced by the current one
+    <string name="help_theme">-old -> re-apply the theme that was replaced by the current one
         \n-standard -> apply the standard theme
-        \n-view -> view the available themes
-        \n-create -> create a new theme</string>
+        \n-tutorial -> open the tutorial page on GitHub</string>
     <string name="help_time">Print the current time with the given format
         \n\nUsage:
         \n$ time [index] (index means the index of the desired time_format</string>
@@ -307,7 +304,6 @@
         \n-log [fileName] -> log the text on screen to the file
         \n-priority [command] [int] -> set the priority of the selected command
         \n-twitter -> show t-ui Twitter page
-        \n-googlep -> show the community on Google+
         \n-telegram -> open the official Telegram group
         \n-sourcecode -> open the GitHub page
         \n-folder -> print the path of the t-ui folder</string>

@@ -166,7 +166,7 @@ class MainManager constructor(private var mContext: LauncherActivity) {
             .cache(Cache(mContext.getCacheDir(), (10 * 1024 * 1024).toLong()))
             .build()
 
-        themeManager = ThemeManager(client, mContext, mContext)
+        themeManager = ThemeManager(mContext, mContext)
         ChangelogManager.printLog(mContext, client)
         htmlExtractManager = HTMLExtractManager(mContext, client)
 

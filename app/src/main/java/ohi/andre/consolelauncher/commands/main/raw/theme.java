@@ -5,7 +5,6 @@ import android.content.Intent;
 import androidx.localbroadcastmanager.content.LocalBroadcastManager;
 
 import ohi.andre.consolelauncher.R;
-import ohi.andre.consolelauncher.commands.CommandAbstraction;
 import ohi.andre.consolelauncher.commands.CommandContext;
 import ohi.andre.consolelauncher.commands.main.specific.ParamCommand;
 import ohi.andre.consolelauncher.managers.ThemeManager;
@@ -21,20 +20,6 @@ public class theme extends ParamCommand {
 
     private enum Param implements ohi.andre.consolelauncher.commands.main.Param {
 
-        apply {
-            @Override
-            public int[] args() {
-                return new int[] {CommandAbstraction.PLAIN_TEXT};
-            }
-
-            @Override
-            public String exec(CommandContext pack) {
-                Intent intent = new Intent(ThemeManager.ACTION_APPLY);
-                intent.putExtra(ThemeManager.NAME, pack.getString());
-                LocalBroadcastManager.getInstance(pack.context.getApplicationContext()).sendBroadcast(intent);
-                return null;
-            }
-        },
         standard {
             @Override
             public int[] args() {
@@ -44,20 +29,6 @@ public class theme extends ParamCommand {
             @Override
             public String exec(CommandContext pack) {
                 LocalBroadcastManager.getInstance(pack.context.getApplicationContext()).sendBroadcast(new Intent(ThemeManager.ACTION_STANDARD));
-                return null;
-            }
-        },
-        view {
-            @Override
-            public String exec(CommandContext pack) {
-                pack.context.startActivity(SystemUtils.webPage("https://tui.tarunshankerpandey.com"));
-                return null;
-            }
-        },
-        create {
-            @Override
-            public String exec(CommandContext pack) {
-                pack.context.startActivity(SystemUtils.webPage("https://tui.tarunshankerpandey.com/create.php"));
                 return null;
             }
         },

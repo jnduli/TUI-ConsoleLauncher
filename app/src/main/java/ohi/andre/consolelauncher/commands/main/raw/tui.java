@@ -116,13 +116,6 @@ public class tui extends ParamCommand {
                 return null;
             }
         },
-        googlep {
-            @Override
-            public String exec(CommandContext pack) {
-                pack.context.startActivity(SystemUtils.webPage("https://plus.google.com/communities/103936578623101446195"));
-                return null;
-            }
-        },
         twitter {
             @Override
             public String exec(CommandContext pack) {
