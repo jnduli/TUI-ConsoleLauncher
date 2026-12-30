@@ -14,6 +14,7 @@ import ohi.andre.consolelauncher.cli.group.GroupResolver
 import ohi.andre.consolelauncher.cli.launchable.LaunchAction
 import ohi.andre.consolelauncher.cli.launchable.LaunchableResolver
 import ohi.andre.consolelauncher.cli.shell.ShellResolver
+import ohi.andre.consolelauncher.cli.shell.StorageHint
 import ohi.andre.consolelauncher.commands.CommandContext
 import ohi.andre.consolelauncher.commands.CommandGroup
 import ohi.andre.consolelauncher.commands.CommandParser
@@ -173,15 +174,16 @@ class MainManager constructor(private var mContext: LauncherActivity) {
             messagesManager = MessagesManager(mContext)
         }
 
-        val shellHolder = ShellHolder(mContext)
-        interactive = shellHolder.build()
-
         accessGate = AccessGate(mContext, mContext.accessRequester) { done ->
             thread {
                 contactManager?.getContacts()
                 mContext.runOnUiThread(done)
             }
         }
+
+        val storageHint = StorageHint(mContext, accessGate)
+        val shellHolder = ShellHolder(mContext, storageHint)
+        interactive = shellHolder.build()
 
         // Explicit registration (instead of classpath scanning) so each command can declare
         // constructor dependencies rather than pulling every manager out of a shared object.
@@ -249,7 +251,7 @@ class MainManager constructor(private var mContext: LauncherActivity) {
                 AliasResolver(aliasManager, mContext, aliasEchoColor, reenter),
                 builtins,
                 LaunchableResolver(appsManager, mContext),
-                ShellResolver(mainPack),
+                ShellResolver(mainPack, storageHint),
             )
         }
 

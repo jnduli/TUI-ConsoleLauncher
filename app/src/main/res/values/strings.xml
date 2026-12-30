@@ -126,6 +126,7 @@
     <string name="access_contact_names">contacts to look up names. Numbers still work.</string>
     <string name="access_call">permission to make phone calls.</string>
     <string name="access_location">your location. Approximate is enough.</string>
+    <string name="access_shell_commands">The shell</string>
     <string name="access_storage">access to your files. Files in T-UI\'s own folder still work.</string>
     <string name="access_phone_state">phone access. Android groups this with making calls.</string>
     <string name="access_notifications">access to your notifications, which you turn on in Android\'s settings.</string>

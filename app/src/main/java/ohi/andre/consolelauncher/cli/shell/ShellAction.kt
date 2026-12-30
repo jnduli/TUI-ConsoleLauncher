@@ -18,6 +18,7 @@ import java.io.File
 class ShellAction(
     private val line: String,
     private val ctx: CommandContext,
+    private val storageHint: StorageHint,
     private val dirListener: OnCommandResultListener,
 ) : CliAction {
     override val kind = ActionKind.SHELL
@@ -30,6 +31,7 @@ class ShellAction(
             interactive.addCommand("su")
             return CommandResult.Empty
         }
+        storageHint.onCommand(line, ctx.currentDirectory)
         interactive.addCommand(line)
         // The shell's working directory lives in its own process, and T-UI keeps a copy in
         // ctx.currentDirectory (prompt, file args and suggestions). Ask for it after every
@@ -49,7 +51,7 @@ class ShellAction(
 }
 
 /** The catch-all: anything no other resolver claimed is a shell command. */
-class ShellResolver(private val ctx: CommandContext) : ActionResolver {
+class ShellResolver(private val ctx: CommandContext, private val storageHint: StorageHint) : ActionResolver {
 
     /** Copies the shell's directory into [ctx] and refreshes the prompt when it changed. */
     private val dirListener = OnCommandResultListener { commandCode, _, output ->
@@ -62,5 +64,5 @@ class ShellResolver(private val ctx: CommandContext) : ActionResolver {
             .sendBroadcast(Intent(UIManager.ACTION_UPDATE_HINT))
     }
 
-    override fun resolve(input: String): CliAction = ShellAction(input, ctx, dirListener)
+    override fun resolve(input: String): CliAction = ShellAction(input, ctx, storageHint, dirListener)
 }

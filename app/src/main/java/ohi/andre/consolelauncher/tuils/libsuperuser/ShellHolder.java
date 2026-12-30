@@ -4,6 +4,7 @@ import android.content.Context;
 
 import java.util.regex.Pattern;
 
+import ohi.andre.consolelauncher.cli.shell.StorageHint;
 import ohi.andre.consolelauncher.managers.TerminalManager;
 import ohi.andre.consolelauncher.managers.xml.XMLPrefsManager;
 import ohi.andre.consolelauncher.tuils.Tuils;
@@ -16,10 +17,12 @@ import ohi.andre.consolelauncher.tuils.OutputTuils;
 
 public class ShellHolder {
 
-    private Context context;
+    private final Context context;
+    private final StorageHint storageHint;
 
-    public ShellHolder(Context context) {
+    public ShellHolder(Context context, StorageHint storageHint) {
         this.context = context;
+        this.storageHint = storageHint;
     }
 
     /**
@@ -40,6 +43,7 @@ public class ShellHolder {
                 .setOnSTDERRLineListener(line -> {
                     line = p.matcher(line).replaceAll(Tuils.EMPTYSTRING);
                     OutputTuils.sendOutput(context, line, Integer.MAX_VALUE, TerminalManager.CATEGORY_OUTPUT);
+                    storageHint.onError(line);
                 })
                 .open();
         interactive.addCommand("cd " + XMLPrefsManager.homeDirectory());

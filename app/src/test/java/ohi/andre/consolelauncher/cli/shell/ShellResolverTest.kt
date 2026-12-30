@@ -37,7 +37,7 @@ class ShellResolverTest {
 
     /** Runs [line] and returns the listener its directory check reports to. */
     private fun run(line: String): Shell.OnCommandResultListener {
-        ShellResolver(ctx).resolve(line).run()
+        ShellResolver(ctx, mockk(relaxed = true)).resolve(line).run()
         val listener = slot<Shell.OnCommandResultListener>()
         verify { shell.addCommand(any<String>(), ShellAction.DIR_CODE, capture(listener)) }
         return listener.captured
