@@ -110,9 +110,18 @@ class AccessGateTest {
         requester.explain = true
         assertEquals("weather needs your location. Approximate is enough.\n[grant]", gate.prompt("weather", Access.LOCATION))
 
-        gate.request("weather", Access.LOCATION) { printed += it }
+        gate.request(mapOf(Access.LOCATION to "weather")) { printed += it }
         assertEquals(listOf(setOf(Access.LOCATION)), requester.requests)
         requester.grant()
         assertEquals("weather needs your location. Approximate is enough.", output().text)
+    }
+
+    @Test
+    fun aRowMissingTwoThingsAsksTogetherAndReportsEachDenialByName() {
+        gate.request(mapOf(Access.LOCATION to "Wi-Fi name", Access.PHONE_STATE to "mobile network type")) { printed += it }
+        assertEquals(listOf(setOf(Access.LOCATION, Access.PHONE_STATE)), requester.requests)
+
+        requester.grant(Access.LOCATION)
+        assertTrue(output().text.startsWith("mobile network type needs phone access."))
     }
 }

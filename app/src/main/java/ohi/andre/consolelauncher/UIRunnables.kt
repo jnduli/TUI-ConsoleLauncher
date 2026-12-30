@@ -15,6 +15,7 @@ import android.net.ConnectivityManager.NetworkCallback
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
+import android.net.wifi.SupplicantState
 import android.net.wifi.WifiManager
 import android.os.BatteryManager
 import android.os.Environment
@@ -71,6 +72,9 @@ const val RAM_RUNNABLE_DELAY_MS: Long = 5 * 1000 // 5 seconds
 const val STORAGE_RUNNABLE_DELAY_MS: Long =  60 * 1000 // 1 minute
 const val NETWORK_RUNNABLE_DELAY_MS: Long = 10 * 1000 // 10 seconds
 const val TAG = "UIRunnables"
+
+/** Shown in place of a value we need access for. Tapping the row asks for it. */
+private const val GRANT = "[grant]"
 
 fun colorString(content: CharSequence, fg: Int): SpannableString {
     val spannableString = SpannableString(content)
@@ -164,28 +168,32 @@ class NetworkViewModel(application: Application) : AndroidViewModel(application)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(NETWORK_RUNNABLE_DELAY_MS), "Checking...")
 }
 
-class WifiViewModel(application: Application) : AndroidViewModel(application) {
-    private val wifi_manager = application.getSystemService(Context.WIFI_SERVICE) as WifiManager
+class WifiViewModel(private val app: Application) : AndroidViewModel(app) {
+    private val wifi_manager = app.getSystemService(Context.WIFI_SERVICE) as WifiManager
     private val _ssid = MutableStateFlow("n/a")
     val ssid = _ssid.asStateFlow()
 
     init {
         viewModelScope.launch {
             while(true) {
-                _ssid.value = ssid()
+                refresh()
                 delay(NETWORK_RUNNABLE_DELAY_MS)
             }
         }
     }
 
-    fun ssid(): String {
-        val info = wifi_manager.connectionInfo.ssid
-        var ssid = info.removeSurrounding("\"")
-        if (ssid == WifiManager.UNKNOWN_SSID) {
-            ssid = "n/a"
-        }
-        return ssid
+    fun refresh() {
+        _ssid.value = name() ?: if (missingAccess() != null) GRANT else "n/a"
     }
+
+    /** The access we'd need to show the name of the network we're on, if that's what is stopping us. */
+    fun missingAccess(): Access? = Access.LOCATION.takeIf {
+        val connected = wifi_manager.connectionInfo?.supplicantState == SupplicantState.COMPLETED
+        connected && name() == null && !it.isGranted(app)
+    }
+
+    private fun name(): String? =
+        wifi_manager.connectionInfo?.ssid?.removeSurrounding("\"")?.takeIf { it != WifiManager.UNKNOWN_SSID }
 }
 
 class BlueToothViewModel(application: Application) : AndroidViewModel(application) {
@@ -210,38 +218,40 @@ class BlueToothViewModel(application: Application) : AndroidViewModel(applicatio
     }
 }
 
-class MobileViewModel(application: Application) : AndroidViewModel(application) {
-    private val telephonyManager = application.getSystemService(Context.TELEPHONY_SERVICE) as TelephonyManager
+class MobileViewModel(private val app: Application) : AndroidViewModel(app) {
+    private val telephonyManager = app.getSystemService(Context.TELEPHONY_SERVICE) as TelephonyManager
     private val _status = MutableStateFlow("n/a")
     val status = _status.asStateFlow()
 
     init {
         viewModelScope.launch {
             while (true) {
-                _status.value = colorString(mobile(), Color.RED).toString()
+                refresh()
                 delay(NETWORK_RUNNABLE_DELAY_MS)
             }
         }
     }
 
-    fun mobile(): CharSequence {
-        try {
-            val networkType = telephonyManager.networkType
-            return when (networkType) {
-                TelephonyManager.NETWORK_TYPE_GPRS, TelephonyManager.NETWORK_TYPE_EDGE, TelephonyManager.NETWORK_TYPE_CDMA, TelephonyManager.NETWORK_TYPE_1xRTT, TelephonyManager.NETWORK_TYPE_IDEN -> "2g"
-                TelephonyManager.NETWORK_TYPE_UMTS, TelephonyManager.NETWORK_TYPE_EVDO_0, TelephonyManager.NETWORK_TYPE_EVDO_A, TelephonyManager.NETWORK_TYPE_HSDPA, TelephonyManager.NETWORK_TYPE_HSUPA, TelephonyManager.NETWORK_TYPE_HSPA, TelephonyManager.NETWORK_TYPE_EVDO_B, TelephonyManager.NETWORK_TYPE_EHRPD, TelephonyManager.NETWORK_TYPE_HSPAP -> "3g"
-                TelephonyManager.NETWORK_TYPE_LTE -> "4g"
-                else -> "n/a"
-            }
-        } catch(e: SecurityException) {
-            Log.e(TAG, e.toString())
-            return "no_perm"
-        }
-        return "n/a"
+    fun refresh() {
+        _status.value = generation() ?: if (missingAccess() != null) GRANT else "n/a"
     }
 
-}
+    /** The access we'd need to show the network type, if that's what is stopping us. */
+    fun missingAccess(): Access? = Access.PHONE_STATE.takeIf {
+        telephonyManager.simState == TelephonyManager.SIM_STATE_READY && generation() == null && !it.isGranted(app)
+    }
 
+    private fun generation(): String? = try {
+        when (telephonyManager.networkType) {
+            TelephonyManager.NETWORK_TYPE_GPRS, TelephonyManager.NETWORK_TYPE_EDGE, TelephonyManager.NETWORK_TYPE_CDMA, TelephonyManager.NETWORK_TYPE_1xRTT, TelephonyManager.NETWORK_TYPE_IDEN -> "2g"
+            TelephonyManager.NETWORK_TYPE_UMTS, TelephonyManager.NETWORK_TYPE_EVDO_0, TelephonyManager.NETWORK_TYPE_EVDO_A, TelephonyManager.NETWORK_TYPE_HSDPA, TelephonyManager.NETWORK_TYPE_HSUPA, TelephonyManager.NETWORK_TYPE_HSPA, TelephonyManager.NETWORK_TYPE_EVDO_B, TelephonyManager.NETWORK_TYPE_EHRPD, TelephonyManager.NETWORK_TYPE_HSPAP -> "3g"
+            TelephonyManager.NETWORK_TYPE_LTE -> "4g"
+            else -> null
+        }
+    } catch (e: SecurityException) {
+        null // needs PHONE_STATE, which missingAccess() reports
+    }
+}
 
 class BatteryViewModel(application: Application) : AndroidViewModel(application) {
 

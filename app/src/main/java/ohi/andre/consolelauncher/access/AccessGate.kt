@@ -46,13 +46,13 @@ class AccessGate(
                 val names = undeclared.flatMap { it.permissions }.joinToString()
                 print(CommandResult.Error(context.getString(R.string.access_undeclared, line, names)))
             }
-            isRerun -> print(CommandResult.Error(describe(line, missing)))
+            isRerun -> print(CommandResult.Error(describe(missing.associateWith { line })))
             !requester.canPrompt || (explainedLine != line && missing.any(requester::shouldExplain)) -> {
                 explainedLine = line
-                val text = context.getString(R.string.access_grant, describe(line, missing))
+                val text = context.getString(R.string.access_grant, describe(missing.associateWith { line }))
                 print(CommandResult.Output(text, action = line))
             }
-            else -> ask(line, missing, print, rerun)
+            else -> ask(missing.associateWith { line }, print, rerun)
         }
         return false
     }
@@ -62,27 +62,33 @@ class AccessGate(
      * Tapping it should call [request].
      */
     fun prompt(name: String, access: Access): String =
-        context.getString(R.string.access_grant, describe(name, setOf(access)))
+        context.getString(R.string.access_grant, describe(mapOf(access to name)))
 
-    /** Asks for [access] after the user tapped a [prompt], which has already given the reason. */
-    fun request(name: String, access: Access, print: (CommandResult) -> Unit) {
-        if (!access.isGranted(context)) ask(name, setOf(access), print) {}
+    /**
+     * Asks for access after the user tapped something that offers it, such as a [prompt].
+     *
+     * @param needs what each access is for. Several are asked for together.
+     */
+    fun request(needs: Map<Access, String>, print: (CommandResult) -> Unit) {
+        val missing = needs.filterKeys { !it.isGranted(context) }
+        if (missing.isNotEmpty()) ask(missing, print) {}
     }
 
-    private fun ask(line: String, missing: Set<Access>, print: (CommandResult) -> Unit, rerun: () -> Unit) {
+    private fun ask(needs: Map<Access, String>, print: (CommandResult) -> Unit, rerun: () -> Unit) {
         explainedLine = null
-        val asked = requester.request(missing) {
-            val denied = missing(missing)
+        val asked = requester.request(needs.keys) {
+            val denied = needs.filterKeys { !it.isGranted(context) }
             if (denied.isEmpty()) afterGrant(rerun)
-            else print(CommandResult.Output(describe(line, denied)))
+            else print(CommandResult.Output(describe(denied)))
         }
         if (!asked) print(CommandResult.Output(context.getString(R.string.output_waitingpermission)))
     }
 
     private fun missing(access: Set<Access>): Set<Access> = access.filterNotTo(linkedSetOf()) { it.isGranted(context) }
 
-    private fun describe(line: String, missing: Set<Access>): String =
-        missing.joinToString("\n") { context.getString(R.string.access_needed, line, context.getString(it.reason)) }
+    private fun describe(needs: Map<Access, String>): String = needs.entries.joinToString("\n") { (access, name) ->
+        context.getString(R.string.access_needed, name, context.getString(access.reason))
+    }
 }
 
 /** Asks the user for access. Only [AccessGate] should use this. An interface so tests can answer. */

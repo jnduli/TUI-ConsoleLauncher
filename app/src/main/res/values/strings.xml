@@ -124,6 +124,8 @@
     <string name="access_contact_names">contacts to look up names. Numbers still work.</string>
     <string name="access_call">permission to make phone calls.</string>
     <string name="access_location">your location. Approximate is enough.</string>
+    <string name="access_storage">access to your files. Files in T-UI\'s own folder still work.</string>
+    <string name="access_phone_state">phone access. Android groups this with making calls.</string>
     <string name="access_uninstall">permission to ask Android to uninstall apps.</string>
     <string name="output_problemcamera">There was a problem while connecting to your device camera</string>
     <string name="output_invalidarg">Invalid argument</string>

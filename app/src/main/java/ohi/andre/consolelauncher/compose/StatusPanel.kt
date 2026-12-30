@@ -54,11 +54,24 @@ class StatusPanel(private val activity: ComponentActivity, private val accessGat
     private val rowsStore = StatusRowsStore(activity)
 
     /** Call when T-UI resumes: permissions may have changed, in Settings or in a dialog we showed. */
-    fun refreshAccess() = weatherViewModel.refreshAccess()
+    fun refreshAccess() {
+        weatherViewModel.refreshAccess()
+        wifiViewModel.refresh()
+        mobileViewModel.refresh()
+    }
+
+    /** What the row can't show for lack of access, by what it's for. */
+    private fun missingAccess(type: StatusRowType): Map<Access, String> = when (type) {
+        StatusRowType.WEATHER -> mapOf(Access.LOCATION to type.label)
+        StatusRowType.NETWORK -> buildMap {
+            wifiViewModel.missingAccess()?.let { put(it, "Wi-Fi name") }
+            mobileViewModel.missingAccess()?.let { put(it, "mobile network type") }
+        }
+        else -> emptyMap()
+    }
 
     private fun onTap(type: StatusRowType) {
-        if (type != StatusRowType.WEATHER) return
-        accessGate.request(type.label, Access.LOCATION) { result ->
+        accessGate.request(missingAccess(type)) { result ->
             if (result is CommandResult.Output) OutputTuils.sendOutput(activity, result.text)
         }
     }

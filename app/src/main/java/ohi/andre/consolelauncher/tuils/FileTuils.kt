@@ -4,15 +4,18 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
+import android.os.Environment
 import androidx.core.content.FileProvider
 import java.io.File
 import java.io.FileOutputStream
+import java.io.IOException
 import java.io.InputStream
 
 object FileTuils {
 
     private const val TUI_FOLDER = "t-ui"
     private const val FILEUPDATE_DELAY = 100L
+    private val SHARED_STORAGE = listOf("/storage", "/sdcard", "/mnt/sdcard")
     private var folder: File? = null
 
     @JvmStatic
@@ -147,6 +150,24 @@ object FileTuils {
         }
 
         return null
+    }
+
+    /** Whether [file] is somewhere that needs storage access. T-UI's own folders on shared storage don't. */
+    fun isOnSharedStorage(c: Context, file: File): Boolean {
+        val path = canonical(file)
+        val shared = SHARED_STORAGE.map(::File) + Environment.getExternalStorageDirectory()
+        if (shared.none { path.startsWith(it) || path.startsWith(canonical(it)) }) return false
+
+        // One of each per volume; null for volumes that aren't mounted.
+        val own = (c.getExternalFilesDirs(null) + c.externalCacheDirs).filterNotNull()
+        return own.none { path.startsWith(it) || path.startsWith(canonical(it)) }
+    }
+
+    /** Follows links such as /sdcard, and resolves "..". */
+    private fun canonical(file: File): File = try {
+        file.canonicalFile
+    } catch (e: IOException) {
+        file.absoluteFile.normalize()
     }
 
     @JvmStatic

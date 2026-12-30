@@ -98,7 +98,7 @@ class CommandParser(
         input: String,
         type: Int,
     ): ArgInfo? = when (type) {
-        CommandAbstraction.FILE -> FileArgResolver.file(input, info.currentDirectory)
+        CommandAbstraction.FILE -> FileArgResolver.file(input, info.currentDirectory, info.context)
         CommandAbstraction.CONTACTNUMBER -> ArgExtractors.contactNumber(input, contacts, info.context)
         CommandAbstraction.PLAIN_TEXT -> ArgExtractors.plainText(input)
         CommandAbstraction.VISIBLE_PACKAGE -> ArgExtractors.activityName(input, appsManager)

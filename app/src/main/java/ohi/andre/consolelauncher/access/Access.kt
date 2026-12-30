@@ -42,6 +42,12 @@ enum class Access(
         R.string.access_location,
         anyIsEnough = true,
     ),
+    STORAGE(
+        Kind.RUNTIME,
+        listOf(Manifest.permission.READ_EXTERNAL_STORAGE, Manifest.permission.WRITE_EXTERNAL_STORAGE),
+        R.string.access_storage,
+    ),
+    PHONE_STATE(Kind.RUNTIME, listOf(Manifest.permission.READ_PHONE_STATE), R.string.access_phone_state),
     UNINSTALL(
         Kind.INSTALL,
         listOf(Manifest.permission.REQUEST_DELETE_PACKAGES),
