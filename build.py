@@ -86,7 +86,7 @@ def git(*args: str) -> str:
 
 def bump_version() -> None:
     if git("status", "--porcelain", "--untracked-files=no"):
-        sys.exit("Commit or stash your changes first, so the tag matches what you build.")
+        sys.exit("Commit or stash your changes first, so the bump is its own commit.")
 
     text = GRADLE_FILE.read_text()
     name = re.search(r'versionName "v(\d+)\.(\d+)([^"]*)"', text)
@@ -97,19 +97,15 @@ def bump_version() -> None:
     major, minor, suffix = name.groups()
     if not re.fullmatch(r"(-.*)?", suffix):
         sys.exit(f"Don't know how to bump {name.group(0)}")
-    tag = f"v{major}.{int(minor) + 1}"
+    version = f"v{major}.{int(minor) + 1}"
     new_code = int(code.group(1)) + 1
-    if git("tag", "--list", tag):
-        sys.exit(f"Tag {tag} already exists")
 
-    text = text.replace(name.group(0), f'versionName "{tag}{suffix}"', 1)
+    text = text.replace(name.group(0), f'versionName "{version}{suffix}"', 1)
     text = text.replace(code.group(0), f"versionCode {new_code}", 1)
     GRADLE_FILE.write_text(text)
-    git("commit", "-m", f"bump version to {tag}", "--", str(GRADLE_FILE))
-    git("tag", tag)
+    git("commit", "-m", f"bump version to {version}", "--", str(GRADLE_FILE))
 
-    print(f"Now at {tag}{suffix} (code: {new_code}), committed and tagged {tag}.")
-    print(f"After checking the release build: git push origin HEAD {tag}")
+    print(f"Now at {version}{suffix} (code: {new_code}), committed.")
 
 
 def print_size(save: bool) -> None:
@@ -169,7 +165,7 @@ def parse_args() -> argparse.Namespace:
     task_group.add_argument("--release", action="store_const", dest="task", const="release", help="assembleFdroidRelease")
     task_group.add_argument("--size", action="store_const", dest="task", const="size", help="build release, print APK size + diff vs saved baseline")
     task_group.add_argument("task_positional", nargs="?", metavar="task", help="any gradle task, passed through as-is")
-    task_group.add_argument("--bump", action="store_const", dest="task", const="bump", help="raise versionName and versionCode, commit and tag (doesn't build or push)")
+    task_group.add_argument("--bump", action="store_const", dest="task", const="bump", help="raise versionName and versionCode and commit (doesn't build or push)")
 
     parser.add_argument(
         "--save",
